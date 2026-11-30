@@ -23,7 +23,7 @@ setting.
 
 ## What it needs
 
-- Tuatara 0.90.44 or later.
+- Tuatara 0.90.51 or later.
 - The facematch engine, an AppImage (below). It is a project of its own,
   [github.com/YardQuit/facematch](https://github.com/YardQuit/facematch),
   where each release has `facematch-x86_64.AppImage` and its `SHA256SUMS`.
@@ -67,8 +67,10 @@ the internet. On a machine with internet, fetch the engine as in step 1, and:
 
 ```sh
 git clone https://github.com/Tuatara-Editor/tuatara-facematch
-git -C tuatara-facematch verify-tag "$(git -C tuatara-facematch describe --tags --abbrev=0)"
+git -C tuatara-facematch verify-commit HEAD
 ```
+
+The second command checks who signed the last commit.
 
 Copy the directory and the checked AppImage to the other machine, for instance
 to `~/tuatara-packages/tuatara-facematch` and `~/Applications/`, and name the
@@ -94,10 +96,10 @@ internet".
 - The Office of the Director of National Intelligence's ICD 203: the words of
   estimative probability.
 
-## License
+## Licence
 
 GPL-3.0-or-later; see `LICENSE` at the top of this repository. The models
-keep their own licenses, carried in the AppImage.
+keep their own licences, carried in the AppImage.
 
 ## Working on it
 

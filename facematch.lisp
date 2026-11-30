@@ -1,6 +1,6 @@
 ;;;; facematch.lisp --- How probable it is that candidate photos show the person of master photos: facematch.
 ;;;; Copyright (C) 2026 Michael A Jones.  GPL-3.0-or-later; see LICENSE.
-;;;; Needs: Tuatara 0.90.44
+;;;; Needs: Tuatara 0.90.51
 ;;;;
 ;;;; A package, not part of the editor: loaded by (load-package "facematch")
 ;;;; in the init file. It drives the facematch engine, a project of its own
@@ -18,9 +18,9 @@
 ;;;; the most probable first, its preview showing each, a column beside each
 ;;;; name giving the probability that it shows the same person, the ODNI's
 ;;;; words for it (Almost certain ... Almost no chance) and the similarity
-;;;; behind it. C-c f r (facematch-rank-here) compares the same way, but shows the
-;;;; ranking in the list itself, beside the names, the files not compared
-;;;; taken out of it, the candidates' marks taken away. Candidates are those
+;;;; behind it. C-c f r (facematch-rank-here) compares the same way, but shows
+;;;; the ranking in the list itself, beside the names, the files that took no
+;;;; part taken out of it, the candidates' marks taken away. Candidates are those
 ;;;; marked in the directory the list shows; masters may be marked anywhere.
 ;;;;
 ;;;; The photos may be evidence, so the engine runs shut in the sandbox on
@@ -123,21 +123,21 @@ their copies as the sandbox shows them, with CONFIDENCE for the run."
 
 ;;; The ranking, in rimu
 
-(defvar *facematch-ranking* (make-hash-table :test 'equal)
-  "The ranking of the last comparison: each photo's full name to what the
-ranking column shows beside it (FACEMATCH-RANKING).")
-
-(defun facematch-ranking-cells (directory entries)
-  "The ranking column's texts beside ENTRIES of DIRECTORY: each photo's
-probability, the words of the Office of the Director of National Intelligence
-(ODNI) and the similarity, master for a master photo, why one was not
-compared; nothing for a file that was not in the comparison."
-  (map 'simple-vector (lambda (entry) (gethash (rimu-path directory entry) *facematch-ranking*)) entries))
+(defun facematch-ranking-cells (directory entries buffer)
+  "The ranking column's texts beside ENTRIES of DIRECTORY in the rimu list
+BUFFER, from the ranking that list shows: each photo's probability, the words
+of the Office of the Director of National Intelligence (ODNI) and the
+similarity, master for a master photo, why one was not compared; nothing for a
+file that was not in the comparison."
+  (let ((ranking (and buffer (buffer-local buffer 'facematch-ranking))))
+    (map 'simple-vector (lambda (entry) (and ranking (gethash (rimu-path directory entry) ranking))) entries)))
 
 (defun facematch-ranking-shown-p (buffer)
   "True when the rimu list BUFFER shows the ranking column: the ranked list of a
 comparison, or a list the ranking was asked for in
-\(\\<rimu-mode>\\[facematch-rank-here])."
+\(\\<rimu-mode>\\[facematch-rank-here]). Its ranking, a table of each photo's
+full name to what the column shows beside it (FACEMATCH-RANKING), is then
+BUFFER's own, kept by the list until another comparison is shown in it."
   (buffer-local buffer 'facematch-ranking))
 
 (defun probability-face (percent)
@@ -157,17 +157,16 @@ comparison, or a list the ranking was asked for in
                  probabilities calibrated on ~a"
             (length (json-items report "results")) masters
             (and (realp agreement)
-                 (format nil
-                         "the least alike two ~,4f alike, ~,1f% one person~:[~;: they may not all be the same person~]"
-                         agreement together (and (realp together) (< together 50))))
+                 (format nil "the least alike two ~,4f alike~@[, ~,1f% one person~]~:[~;: they may not all be the ~
+                              same person~]"
+                         agreement (and (realp together) together) (and (realp together) (< together 50))))
             (json-text report "model") (json-text report "detector")
             (or (json-text report "calibration") "nothing said"))))
 
 (defun facematch-ranking (report names)
   "The ranking of REPORT, the engine's read JSON, its copies' names taken as
 their photos' (NAMES, as RUN-ON-COPIES gives them), as two values: a table of
-each photo's full name to what the ranking column shows beside it
-\(*FACEMATCH-RANKING*), and a list of the masters and of the candidates in
+each photo's full name to what the ranking column shows beside it, and a list of the masters and of the candidates in
 ranked order, those not compared after, as paths."
   (let ((ranking (make-hash-table :test 'equal)) (masters '()) (ranked '()) (left-out '()))
     (flet ((path (copy) (gethash copy names copy)))
@@ -207,33 +206,33 @@ ranked, each with its ranking beside it; or say why there is none."
                             (live-buffer-p (facematch-job-buffer job))
                             (facematch-job-buffer job)))
                  (old (find-buffer "*facematch*")))
-             (setf *facematch-ranking* (facematch-job-ranking job))
-             ;; a ranked list of an earlier comparison would show this one's ranking beside its photos
-             (when old (kill-buffer old))
+             ;; the ranked list of an earlier comparison gives way to this one's
+             (when (and old (not here)) (kill-buffer old))
              (if here
-                 (facematch-show-ranking-in here (facematch-job-candidates job))
+                 (facematch-show-ranking-in here (facematch-job-candidates job) (facematch-job-ranking job))
                  (let ((list (rimu-show-paths (facematch-job-groups job) :name "*facematch*"
                                               :words (facematch-ranking-words report) :safe t :details nil)))
-                   (setf (buffer-local list 'facematch-ranking) t)
+                   (setf (buffer-local list 'facematch-ranking) (facematch-job-ranking job))
                    (message "Faces compared: ~d candidate~:p ranked; the preview shows each"
                             (length (json-items report "results")))))))
           ((facematch-job-failure job) (message "~a" (facematch-job-failure job)))
           (t (message "~a" (job-ending-words job))))))
 
-(defun facematch-show-ranking-in (buffer candidates)
-  "Show the last comparison's ranking beside the photos of the rimu list BUFFER,
-the lines of the other files taken out, as \\<rimu-mode>\\[rimu-take-out-lines]
-takes them, and the marks of CANDIDATES, the photos compared, taken away."
+(defun facematch-show-ranking-in (buffer candidates ranking)
+  "Show RANKING, a comparison's (FACEMATCH-RANKING), beside the photos of the
+rimu list BUFFER, the lines of the other files taken out, as
+\\<rimu-mode>\\[rimu-take-out-lines] takes them, and the marks of CANDIDATES,
+the photos compared, taken away."
   (let ((directory (rimu-list-directory buffer))
         (others '()) (shown 0))
     (rimu-unmark-paths buffer candidates :only-mark #\>)
     (rimu-each-line buffer (lambda (line entry)
                              (declare (ignore line))
-                             (if (gethash (rimu-path directory entry) *facematch-ranking*)
+                             (if (gethash (rimu-path directory entry) ranking)
                                  (incf shown)
                                  (push entry others))))
     ;; only the files the ranking leaves out are taken out, those taken out before shown again
-    (setf (buffer-local buffer 'facematch-ranking) t)
+    (setf (buffer-local buffer 'facematch-ranking) ranking)
     ;; read again: a column's texts are found as the directory is read
     (rimu-take-out buffer others :reread t :only t)
     (message
@@ -283,10 +282,11 @@ read."
 
 (define-command facematch-rank-here ()
   "Rank the candidates as \\[facematch-compare] does, and show the ranking in
-this rimu list, beside the photos' names, the lines of the files not compared
-taken out, as \\<rimu-mode>\\[rimu-take-out-lines] takes them, the candidates'
-marks taken away (\\[facematch-compare] shows the ranking in a list of its
-own). Where the ranking shows already, show the list as it was instead."
+this rimu list, beside the photos' names, the lines of the files that took
+no part taken out, as \\<rimu-mode>\\[rimu-take-out-lines] takes them, the
+candidates' marks taken away (\\[facematch-compare] shows the ranking in a list
+of its own). With \\[universal-argument], asks for a detection confidence for
+this run. Where the ranking shows already, show the list as it was instead."
   (let ((buffer (current-buffer)))
     (if (and (rimu-list-p buffer) (buffer-local buffer 'facematch-ranking))
         (progn (setf (buffer-local buffer 'facematch-ranking) nil)

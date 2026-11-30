@@ -34,17 +34,19 @@ NAME is there and has its files listed, or TRIES turns have gone."
                   (and list (tuatara.buffer:buffer-local list 'tuatara.defaults::rimu-listing)
                        (null (tuatara.buffer:buffer-local list 'tuatara.defaults::rimu-search))))
         (sleep 0.01)
-        (tuatara.frontend.fake:fake-queue-action (tuatara.command:editor-frontend tuatara.command:*editor*)
+        (tuatara.frontend.fake:fake-queue-event (tuatara.command:editor-frontend tuatara.command:*editor*)
                                                  (facematch-listed name (1- tries)))))))
 
-(defun waiting-until (test &optional (tries 1000))
+(defun waiting-until (test &key then (tries 1000))
   "A turn waiting, without holding up the editor, until TEST, a function of
-no arguments, gives true, or TRIES turns have gone."
+no arguments, gives true, or TRIES turns have gone; then THEN is queued, keys
+and turns as QUEUE-TEST-KEYS takes them, so that they come only after it."
   (lambda ()
-    (when (and (> tries 1) (not (funcall test)))
-      (sleep 0.01)
-      (tuatara.frontend.fake:fake-queue-action (tuatara.command:editor-frontend tuatara.command:*editor*)
-                                               (waiting-until test (1- tries))))))
+    (let ((frontend (tuatara.command:editor-frontend tuatara.command:*editor*)))
+      (cond ((and (> tries 1) (not (funcall test)))
+             (sleep 0.01)
+             (tuatara.frontend.fake:fake-queue-event frontend (waiting-until test :then then :tries (1- tries))))
+            (then (queue-test-keys frontend then))))))
 
 (defun facematch-done ()
   "A turn waiting, without holding up the editor, until no comparison of faces runs."
@@ -115,19 +117,20 @@ no arguments, gives true, or TRIES turns have gone."
                (false (tuatara.buffer:find-buffer "*facematch*")))
              (multiple-value-bind (f editor)
                  (rimu-session given (list "g f a l i c e RET g m g f z e d RET m C-c f r"
-                                           (facematch-done)
-                                           ;; the ranking shown before it is hidden again
+                                           ;; the comparison done and its ranking shown before it is hidden again
                                            (waiting-until
                                             (lambda ()
-                                              (search "ranked here"
-                                                      (or (tuatara.command:editor-message tuatara.command:*editor*) ""))))
-                                           "C-c f r"
-                                           ;; and the list laid out again
-                                           (waiting-until
-                                            (lambda ()
-                                              (search "notes.txt"
-                                                      (tuatara.buffer:buffer-string
-                                                       (tuatara.defaults::current-buffer))))))
+                                              (and (not (find-if #'facematch::facematch-job-p tuatara.runtime:*jobs*))
+                                                   (search "ranked here"
+                                                           (or (tuatara.command:editor-message tuatara.command:*editor*)
+                                                               ""))))
+                                            :then (list "C-c f r"
+                                                        ;; and the list laid out again
+                                                        (waiting-until
+                                                         (lambda ()
+                                                           (search "notes.txt"
+                                                                   (tuatara.buffer:buffer-string
+                                                                    (tuatara.defaults::current-buffer))))))))
                                :width 160 :height 30)
                (declare (ignore f))
                (let ((lines (rimu-lines editor)))
@@ -173,6 +176,40 @@ no arguments, gives true, or TRIES turns have gone."
       (is string= "not compared: still none" (car (gethash "/case/crowd.png" ranking)))
       (is string= "not compared: two faces" (car (gethash "/case/alice-rotorua.jpg" ranking)))
       (true (search "60.0%  Likely" (car (first (gethash "/case/zed.jpg" ranking))))))))
+
+(define-test (facematch ranking-kept-by-its-list)
+  ;; two lists ranked by two comparisons each show their own, and a list ranked by none shows nothing
+  (with-test-directory (dir)
+    (tuatara.io:replace-file (concatenate 'string (namestring dir) "zed.jpg") "not really a picture")
+    (let* ((directory (tuatara.io:native dir))
+           (entries (tuatara.defaults::rimu-listing-entries (tuatara.defaults::rimu-read directory)))
+           (zed (position "zed.jpg" entries :key #'tuatara.io:listed-name :test #'string=))
+           (first (tuatara.buffer:make-buffer "facematch-first"))
+           (second (tuatara.buffer:make-buffer "facematch-second"))
+           (plain (tuatara.buffer:make-buffer "facematch-plain")))
+      (unwind-protect
+           (flet ((ranking (text)
+                    (let ((table (make-hash-table :test 'equal)))
+                      (setf (gethash (concatenate 'string directory "zed.jpg") table) text)
+                      table)))
+             (setf (tuatara.buffer:buffer-local first 'facematch::facematch-ranking) (ranking "first")
+                   (tuatara.buffer:buffer-local second 'facematch::facematch-ranking) (ranking "second"))
+             (is string= "first" (aref (facematch::facematch-ranking-cells directory entries first) zed))
+             (is string= "second" (aref (facematch::facematch-ranking-cells directory entries second) zed))
+             (false (aref (facematch::facematch-ranking-cells directory entries plain) zed))
+             (false (aref (facematch::facematch-ranking-cells directory entries nil) zed)))
+        (mapc #'tuatara.buffer:kill-buffer (list first second plain))))))
+
+(define-test (facematch ranking-words-say-what-is-given)
+  ;; an agreement without its probability says no percentage, never NIL%
+  (let ((words (facematch::facematch-ranking-words
+                (tuatara.text:json-read "{\"masters\":[\"a\",\"b\"],\"results\":[],\"agreement\":0.5}"))))
+    (true (search "the least alike two 0.5000 alike)" words) "~a" words)
+    (false (search "NIL" words)))
+  (true (search "0.5000 alike, 40.0% one person: they may not all be the same person"
+                (facematch::facematch-ranking-words
+                 (tuatara.text:json-read
+                  "{\"masters\":[\"a\",\"b\"],\"results\":[],\"agreement\":0.5,\"agreement_probability\":40}")))))
 
 (define-test (facematch probability-colours-its-own)
   ;; the faces of the probability column are the package's choice, not the editor's

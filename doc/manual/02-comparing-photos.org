@@ -29,9 +29,10 @@ list shows. Marks kept in other directories are not taken.
 =C-c f f= (=facematch-compare=) compares every master photo marked, in any
 rimu list, with the candidates marked in this directory. The engine runs in the
 background, so you can go on working. When it has finished, a rimu list named
-=*facematch*= opens. With =C-u C-c f f=, the command first asks for a detection
-confidence for this run, which starts at 0.8, the strict one. Without it, the
-setting =*facematch-detection-confidence*= is used (chapter 4).
+=*facematch*= opens. With =C-u= before the key (=C-c f r=, below, takes it too),
+the command first asks for a detection confidence for this run, which starts at
+0.8, the strict one. Without it, the setting =*facematch-detection-confidence*=
+is used (chapter 4).
 
 The list shows the masters first. A line apart come the candidates, the most
 probable first, each with its ranking beside its name. Moving through the list,
@@ -97,8 +98,9 @@ words and similarity, with the preview on the right:
 99.0%  Almost certain  similarity 0.4447  p17.jpg
 #+end_example
 
-The lines of the files that were not compared are taken out, as =K= takes lines
-out. The files themselves are not touched. The candidates' marks are taken
+The lines of the files that took no part in the comparison are taken out, as
+=K= takes lines out; a candidate that could not be compared stays, with the
+reason. The files themselves are not touched. The candidates' marks are taken
 away, and the masters' =M= is kept. Press =C-c f r= again to show the list as
 it was.
 
