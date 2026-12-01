@@ -1,6 +1,6 @@
 ;;;; facematch.lisp --- How probable it is that candidate photos show the person of master photos: facematch.
 ;;;; Copyright (C) 2026 Michael A Jones.  GPL-3.0-or-later; see LICENSE.
-;;;; Needs: Tuatara 0.90.51
+;;;; Needs: Tuatara 0.90.52
 ;;;;
 ;;;; A package, not part of the editor: loaded by (load-package "facematch")
 ;;;; in the init file. It drives the facematch engine, a project of its own
@@ -41,8 +41,8 @@
 
 (define-package-setting *facematch-program* "facematch"
   "The facematch engine to run.
-- a name: looked for in the system's own directories of programs.
-- a path: that program, anywhere, its AppImage too
+- a name: looked for on the PATH.
+- a path from / or ~: that program, anywhere, its AppImage too
   (\"~/Applications/facematch-x86_64.AppImage\")."
   :values string)
 
@@ -98,6 +98,10 @@ their copies as the sandbox shows them, with CONFIDENCE for the run."
   "get it from github.com/YardQuit/facematch, or give its path in *facematch-program*"
   "What to do when the facematch engine is not there, as said wherever that is found.")
 
+(defun facematch-missing-words ()
+  "What is said when the facematch engine is not there, and what to do then."
+  (format nil "The facematch engine is not there: ~a" *facematch-getting-words*))
+
 (defun facematch-work (job)
   "What a comparison does: runs the engine shut in on copies of the photos
 \(RUN-ON-COPIES-FOR-REPORT), and keeps its ranking, or why there is none."
@@ -108,7 +112,7 @@ their copies as the sandbox shows them, with CONFIDENCE for the run."
                                 (lambda (masters candidates)
                                   (facematch-arguments masters candidates (facematch-job-confidence job)))
                                 :label "The engine" :seconds-setting '*facematch-seconds*
-                                :missing (format nil "The facematch engine is not there: ~a" *facematch-getting-words*)
+                                :missing (facematch-missing-words)
                                 :memory (* 16 1024 1024 1024) :cancel (job-cancel job))
     (if (null report)
         (setf (facematch-job-failure job) failure)
@@ -166,8 +170,9 @@ BUFFER's own, kept by the list until another comparison is shown in it."
 (defun facematch-ranking (report names)
   "The ranking of REPORT, the engine's read JSON, its copies' names taken as
 their photos' (NAMES, as RUN-ON-COPIES gives them), as two values: a table of
-each photo's full name to what the ranking column shows beside it, and a list of the masters and of the candidates in
-ranked order, those not compared after, as paths."
+each photo's full name to what the ranking column shows beside it, and a list
+of the masters and of the candidates in ranked order, those not compared
+after, as paths."
   (let ((ranking (make-hash-table :test 'equal)) (masters '()) (ranked '()) (left-out '()))
     (flet ((path (copy) (gethash copy names copy)))
       (loop for m across (json-items report "masters")
@@ -246,27 +251,29 @@ the photos compared, taken away."
 list) with the candidates marked (m) in the directory the current rimu list
 shows, in the background; with HERE the ranking is to show in this list, else
 in a list of its own."
-  (let* ((buffer (current-buffer))
-         (confidence-asked (prefix-argument))
-         (masters '()) (candidates '()))
-    (setf (values masters candidates) (rimu-paths-marked-apart *rimu-master-mark* :files-only t :buffer buffer))
-    (cond ((not (rimu-list-p buffer)) (message "Candidates are marked in a rimu list (\\[rimu]), and compared from it"))
-          ((null masters) (message "No master photo is marked: \\<rimu-mode>\\[rimu-mark-master] marks one"))
-          ((null candidates)
-           (message "No candidate is marked in this directory: \\<rimu-mode>\\[list-mark-entry] marks one"))
-          ((null (user-program-path *facematch-program*))
-           (message "The facematch engine is not there: ~a" *facematch-getting-words*))
-          (t (let ((confidence (if confidence-asked
-                                     (read-fraction "Detection confidence for this run (~a): " 0.8)
-                                     *facematch-detection-confidence*)))
-               (when (and confidence (not (fraction-p confidence)))
-                 (error "*facematch-detection-confidence* must be above 0 and at most 1, not ~s" confidence))
-               (start-job-thread (make-facematch-job buffer masters candidates confidence here) #'facematch-work
-                                 :name "tuatara facematch")
-               (message "Comparing ~d candidate~:p with ~d master photo~:p..."
-                        (length candidates) (length masters)))))))
+  (let ((buffer (current-buffer))
+        (confidence-asked (prefix-argument)))
+    (multiple-value-bind (masters candidates)
+        ;; the marks looked for only in a rimu list
+        (and (rimu-list-p buffer) (rimu-paths-marked-apart *rimu-master-mark* :files-only t :buffer buffer))
+      (cond ((not (rimu-list-p buffer))
+             (message "Candidates are marked in a rimu list (\\[rimu]), and compared from it"))
+            ((null masters) (message "No master photo is marked: \\<rimu-mode>\\[rimu-mark-master] marks one"))
+            ((null candidates)
+             (message "No candidate is marked in this directory: \\<rimu-mode>\\[list-mark-entry] marks one"))
+            ((null (user-program-path *facematch-program*))
+             (message "~a" (facematch-missing-words)))
+            (t (let ((confidence (if confidence-asked
+                                       (read-fraction "Detection confidence for this run (~a): " 0.8)
+                                       *facematch-detection-confidence*)))
+                 (when (and confidence (not (fraction-p confidence)))
+                   (error "*facematch-detection-confidence* must be above 0 and at most 1, not ~s" confidence))
+                 (start-job-thread (make-facematch-job buffer masters candidates confidence here) #'facematch-work
+                                   :name "tuatara facematch")
+                 (message "Comparing ~d candidate~:p with ~d master photo~:p..."
+                          (length candidates) (length masters))))))))
 
-(define-command facematch-compare ()
+(define-command facematch-compare (:cursors :once)
   "Rank the candidate photos marked (m) in the directory this rimu list shows by
 how probable it is that each shows the person of the master photos marked
 \(\\<rimu-mode>\\[rimu-mark-master], in any list), in a rimu list of their
@@ -280,7 +287,7 @@ the sandbox on copies of the photos, in the background; the photos are only
 read."
   (facematch-start nil))
 
-(define-command facematch-rank-here ()
+(define-command facematch-rank-here (:cursors :once)
   "Rank the candidates as \\[facematch-compare] does, and show the ranking in
 this rimu list, beside the photos' names, the lines of the files that took
 no part taken out, as \\<rimu-mode>\\[rimu-take-out-lines] takes them, the
@@ -288,7 +295,7 @@ candidates' marks taken away (\\[facematch-compare] shows the ranking in a list
 of its own). With \\[universal-argument], asks for a detection confidence for
 this run. Where the ranking shows already, show the list as it was instead."
   (let ((buffer (current-buffer)))
-    (if (and (rimu-list-p buffer) (buffer-local buffer 'facematch-ranking))
+    (if (and (rimu-list-p buffer) (facematch-ranking-shown-p buffer))
         (progn (setf (buffer-local buffer 'facematch-ranking) nil)
                (rimu-take-out buffer '() :reread t :only t)
                (message "Ranking hidden"))
