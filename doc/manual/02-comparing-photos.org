@@ -6,18 +6,18 @@
 Mark the photos in rimu, compare them, and read the ranking.
 
 Photos are chosen in rimu, so everything here happens in a rimu list. Open one
-with =C-x d=. The preview shows the photo under the cursor.
+with ~C-x d~. The preview shows the photo under the cursor.
 
 ** Marking the masters and the candidates
 
 1. Open the directory with the master photos in rimu. The master photos show
    the person you look for.
-2. Press =g m= on a photo to mark it as a master. This is Tuatara's own
+2. Press ~g m~ on a photo to mark it as a master. This is Tuatara's own
    command, =rimu-mark-master=. An =M= appears in the first column. Mark one
    photo, or several of the same person. Several are averaged into one
-   template. Press =u= to take a mark away.
+   template. Press ~u~ to take a mark away.
 3. Open the directory of the candidates. It may be another directory. Press
-   =m= on each candidate, as for any rimu operation. A candidate has =>= in
+   ~m~ on each candidate, as for any rimu operation. A candidate has =>= in
    the first column.
 
 Masters can be marked in any rimu list, because they are often kept in a
@@ -26,10 +26,10 @@ list shows. Marks kept in other directories are not taken.
 
 ** The ranked list
 
-=C-c f f= (=facematch-compare=) compares every master photo marked, in any
+~C-c f f~ (=facematch-compare=) compares every master photo marked, in any
 rimu list, with the candidates marked in this directory. The engine runs in the
 background, so you can go on working. When it has finished, a rimu list named
-=*facematch*= opens. With =C-u= before the key (=C-c f r=, below, takes it too),
+=*facematch*= opens. With ~C-u~ before the key (~C-c f r~, below, takes it too),
 the command first asks for a detection confidence for this run, which starts at
 0.8, the strict one. Without it, the setting =*facematch-detection-confidence*=
 is used (chapter 4).
@@ -90,7 +90,7 @@ Intelligence Community Directive (ICD) 203.
 
 ** Ranking in the list you are in
 
-=C-c f r= (=facematch-rank-here=) compares the same way, but shows the ranking
+~C-c f r~ (=facematch-rank-here=) compares the same way, but shows the ranking
 in the rimu list you are in. Beside each photo's name come its probability,
 words and similarity, with the preview on the right:
 
@@ -99,12 +99,12 @@ words and similarity, with the preview on the right:
 #+end_example
 
 The lines of the files that took no part in the comparison are taken out, as
-=K= takes lines out; a candidate that could not be compared stays, with the
+~K~ takes lines out; a candidate that could not be compared stays, with the
 reason. The files themselves are not touched. The candidates' marks are taken
-away, and the masters' =M= is kept. Press =C-c f r= again to show the list as
+away, and the masters' =M= is kept. Press ~C-c f r~ again to show the list as
 it was.
 
-The ranked list =*facematch*= belongs to =C-c f f= alone. A new comparison
+The ranked list =*facematch*= belongs to ~C-c f f~ alone. A new comparison
 closes an earlier =*facematch*= first, so that its ranking is never shown
 beside photos of another comparison.
 
@@ -116,8 +116,8 @@ The commands say why they did not start:
 
 - not in a rimu list: candidates are marked in a rimu list and compared from
   it;
-- no master photo is marked: =g m= marks one;
-- no candidate is marked in this directory: =m= marks one;
+- no master photo is marked: ~g m~ marks one;
+- no candidate is marked in this directory: ~m~ marks one;
 - the engine is not found: the message says how to get it.
 
 When the engine ran but compared nothing, the message gives its reasons, one

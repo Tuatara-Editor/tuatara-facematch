@@ -4,7 +4,8 @@ Read the manual:
 [tuatara-editor.github.io/tuatara-facematch](https://tuatara-editor.github.io/tuatara-facematch/).
 
 Candidate photos ranked by how probable it is that they show the person of one
-or more master photos, each with its probability and the ODNI's words for it.
+or more master photos, each with its probability and the words the Office of
+the Director of National Intelligence (ODNI) uses for it.
 
 The photos are chosen in rimu, with its preview showing each: master photos
 marked `M`, candidates marked `>`. The comparison runs in the background, shut
@@ -93,7 +94,7 @@ internet".
 - YuNet, from OpenCV Zoo (MIT): the face detector.
 - Labeled Faces in the Wild, University of Massachusetts, Amherst: the
   calibration's photos.
-- The Office of the Director of National Intelligence's ICD 203: the words of
+- The ODNI's Intelligence Community Directive (ICD) 203: the words of
   estimative probability.
 
 ## Licence

@@ -35,5 +35,5 @@ Set them in the package's =:config= in your init file:
 
 Left at its default, nil, =*facematch-detection-confidence*= is the engine's
 own, 0.7. A value outside the range stops the comparison with an error.
-=C-u= before =C-c f f= or =C-c f r= sets one run's value without changing the
+~C-u~ before ~C-c f f~ or ~C-c f r~ sets one run's value without changing the
 setting.

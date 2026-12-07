@@ -153,6 +153,13 @@ and turns as QUEUE-TEST-KEYS takes them, so that they come only after it."
         (facematch::facematch-arguments '("/tmp/files/master-1.jpg" "/tmp/files/master-2.png")
                                         '("/tmp/files/candidate-1.jpg") 0.8)))
 
+(define-test (facematch confidence-of-0-refused)
+  ;; a setting of 0, which its description takes, refused in words when a comparison begins
+  (let ((tuatara-user:*facematch-detection-confidence* 0))
+    (fail (facematch::facematch-confidence nil) 'tuatara:refusal))
+  (let ((tuatara-user:*facematch-detection-confidence* 0.5))
+    (is = 0.5 (facematch::facematch-confidence nil))))
+
 (define-test (facematch engine-missing-says-where)
   ;; with no engine, check-health says where it is got
   (let ((program tuatara-user:*facematch-program*))

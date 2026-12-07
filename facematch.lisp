@@ -246,6 +246,17 @@ the photos compared, taken away."
 
 ;;; Choosing the photos in rimu
 
+(defun facematch-confidence (asked)
+  "The detection confidence for one comparison: asked for when ASKED, else
+*FACEMATCH-DETECTION-CONFIDENCE*. Refused (REFUSE) when the setting holds a
+number that is not above 0 and at most 1."
+  (let ((confidence (if asked
+                        (read-fraction "Detection confidence for this run (~a): " 0.8)
+                        *facematch-detection-confidence*)))
+    (when (and confidence (not (fraction-p confidence)))
+      (refuse "*facematch-detection-confidence* must be above 0 and at most 1, not ~s" confidence))
+    confidence))
+
 (defun facematch-start (here)
   "Compare the master photos marked (\\<rimu-mode>\\[rimu-mark-master], in any rimu
 list) with the candidates marked (m) in the directory the current rimu list
@@ -263,11 +274,7 @@ in a list of its own."
              (message "No candidate is marked in this directory: \\<rimu-mode>\\[list-mark-entry] marks one"))
             ((null (user-program-path *facematch-program*))
              (message "~a" (facematch-missing-words)))
-            (t (let ((confidence (if confidence-asked
-                                       (read-fraction "Detection confidence for this run (~a): " 0.8)
-                                       *facematch-detection-confidence*)))
-                 (when (and confidence (not (fraction-p confidence)))
-                   (error "*facematch-detection-confidence* must be above 0 and at most 1, not ~s" confidence))
+            (t (let ((confidence (facematch-confidence confidence-asked)))
                  (start-job-thread (make-facematch-job buffer masters candidates confidence here) #'facematch-work
                                    :name "tuatara facematch")
                  (message "Comparing ~d candidate~:p with ~d master photo~:p..."

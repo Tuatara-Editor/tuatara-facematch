@@ -19,20 +19,12 @@ at github.com/YardQuit/facematch. The engine is InsightFace with the
 AuraFace-v1 model and the YuNet face detector, made into one AppImage. The
 package starts it in the background, shut in Tuatara's sandbox (chapter 4).
 
-** Loading it and the engine
+** Checking the engine
 
-The package never downloads the engine. What runs is the file that
-=*facematch-program*= names, which you fetched and checked yourself. The
-package's README gives the steps to fetch the engine, check it and load the
-package. This manual starts after that.
-
-To see whether the engine is found, run =M-x check-health=. It lists "Faces
-ranked by probability" with the engine's path, or says how to get the engine.
-
-** What the engine needs
-
-The engine's own README says how to build it instead of downloading it. On
-Arch and Omarchy, an AppImage needs FUSE 2 to run, from the package =fuse2=.
+The package never downloads the engine; the README says how to fetch it, what
+it needs and how to load the package. To see whether the engine is found, run
+~M-x check-health~. It lists "Faces ranked by probability" with the engine's
+path, or says how to get the engine.
 
 ** What this manual covers
 
