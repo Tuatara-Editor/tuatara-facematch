@@ -144,7 +144,7 @@ full name to what the column shows beside it (FACEMATCH-RANKING), is then
 BUFFER's own, kept by the list until another comparison is shown in it."
   (buffer-local buffer 'facematch-ranking))
 
-(defun probability-face (percent)
+(defun facematch-probability-face (percent)
   "The face a probability of PERCENT per cent is shown in: :info from 80
 \(very likely and above), :warning from 45 (likely down to an even chance),
 :error below."
@@ -157,7 +157,7 @@ BUFFER's own, kept by the list until another comparison is shown in it."
   (let ((masters (length (json-items report "masters")))
         (agreement (json-get report "agreement"))
         (together (json-get report "agreement_probability")))
-    (format nil "~d candidate~:p ranked against ~d master photo~:p~@[ (~a)~]: ~@[~a~]~@[ finding faces by ~a~], ~
+    (format nil "~d candidate~:p ranked against ~d master photo~:p~@[ (~a)~]:~@[ ~a~]~@[ finding faces by ~a~]~:[~;,~] ~
                  probabilities calibrated on ~a"
             (length (json-items report "results")) masters
             (and (realp agreement)
@@ -165,6 +165,7 @@ BUFFER's own, kept by the list until another comparison is shown in it."
                               same person~]"
                          agreement (and (realp together) together) (and (realp together) (< together 50))))
             (json-text report "model") (json-text report "detector")
+            (or (json-text report "model") (json-text report "detector"))
             (or (json-text report "calibration") "nothing said"))))
 
 (defun facematch-ranking (report names)
@@ -188,7 +189,7 @@ after, as paths."
                  (setf (gethash photo ranking)
                        (list (cons (format nil "~5,1f%  ~17a" (if (realp percent) percent 0)
                                            (or (json-text r "label") ""))
-                                   (probability-face (if (realp percent) percent 0)))
+                                   (facematch-probability-face (if (realp percent) percent 0)))
                              (cons (format nil "~@[ similarity ~,4f~]~@[  likeliest of ~d faces~]"
                                            (and (realp similarity) similarity) (and faces (> faces 1) faces))
                                    nil)))))

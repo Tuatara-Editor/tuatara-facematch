@@ -218,9 +218,19 @@ and turns as QUEUE-TEST-KEYS takes them, so that they come only after it."
                  (tuatara.text:json-read
                   "{\"masters\":[\"a\",\"b\"],\"results\":[],\"agreement\":0.5,\"agreement_probability\":40}")))))
 
+(define-test (facematch ranking-words-without-a-model)
+  ;; an engine naming no model or detector leaves no stray colon or comma
+  (let ((words (facematch::facematch-ranking-words
+                (tuatara.text:json-read "{\"masters\":[\"a\"],\"results\":[],\"calibration\":\"LFW\"}"))))
+    (true (search "1 master photo: probabilities calibrated on LFW" words) "~a" words))
+  (let ((words (facematch::facematch-ranking-words
+                (tuatara.text:json-read
+                 "{\"masters\":[\"a\"],\"results\":[],\"model\":\"M\",\"detector\":\"D\",\"calibration\":\"LFW\"}"))))
+    (true (search "1 master photo: M finding faces by D, probabilities calibrated on LFW" words) "~a" words)))
+
 (define-test (facematch probability-colours-its-own)
   ;; the faces of the probability column are the package's choice, not the editor's
-  (let ((face (find-symbol "PROBABILITY-FACE" "FACEMATCH")))
+  (let ((face (find-symbol "FACEMATCH-PROBABILITY-FACE" "FACEMATCH")))
     (true (and face (eq (symbol-package face) (find-package "FACEMATCH"))))
     (is equal '(:info :warning :warning :error) (mapcar face '(97.2 79.9 45 44.9)))))
 
