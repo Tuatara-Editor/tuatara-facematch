@@ -3,6 +3,9 @@
 
 (in-package #:tuatara.tests)
 
+(defparameter *facematch-test-root* (make-pathname :name nil :type nil :defaults *load-truename*)
+  "The package's directory, where its source and its engine's are.")
+
 (define-test facematch
   :description "The facematch package: master photos marked M in rimu (in any list), candidates marked as for any operation; the engine run shut in on private copies named so that no photo's name or directory reaches it; the ranking shown with the photos' own paths, each with its probability and the ODNI's words, coloured.")
 
@@ -161,13 +164,24 @@ and turns as QUEUE-TEST-KEYS takes them, so that they come only after it."
     (is = 0.5 (facematch::facematch-confidence nil))))
 
 (define-test (facematch engine-missing-says-where)
-  ;; with no engine, check-health says where it is got
+  ;; with no engine, what a comparison says is where it is got
   (let ((program tuatara-user:*facematch-program*))
     (unwind-protect
-         (progn (setf tuatara-user:*facematch-program* "/no/such/facematch")
-                (true (search "by none: get it from github.com/Tuatara-Editor/tuatara-facematch"
-                              (facematch::facematch-health-words))))
+         (progn (setf tuatara-user:*facematch-program* "no-such-facematch")
+                (true (search "get it from github.com/Tuatara-Editor/tuatara-facematch"
+                              (handler-case (tuatara:package-program 'tuatara-user:*facematch-program*)
+                                (tuatara:refusal (r) (princ-to-string r))))))
       (setf tuatara-user:*facematch-program* program))))
+
+(define-test (facematch engine-named-is-out)
+  ;; the newest engine the package names is no newer than the one kept beside it, so that it can be had
+  (flet ((version-in (file pattern)
+           (cl-ppcre:register-groups-bind (version)
+               (pattern (alexandria:read-file-into-string (merge-pathnames file *facematch-test-root*)))
+             (tuatara.text:software-version-numbers version))))
+    (true (tuatara.text:software-version-at-least-p
+           (version-in "engine/facematch.py" "(?m)^VERSION = \"([0-9.]+)\"")
+           (version-in "facematch.lisp" ":newest \"([0-9.]+)\"")))))
 
 (define-test (facematch ranking-read)
   ;; the masters first, then the candidates ranked, one not compared after them with why, each once

@@ -25,8 +25,9 @@ Tuatara's sandbox (chapter 4).
 
 The package never downloads the engine; the README says how to fetch it, what
 it needs and how to load the package. To see whether the engine is found, run
-~M-x check-health~. It lists "Faces ranked by probability" with the engine's
-path, or says how to get the engine.
+~M-x check-health~. Its section for the package names the engine with its
+path and version, or says how to get it. The engine is not updated with the
+package: when a newer one is out, you are told after ~M-x package-update~.
 
 ** What this manual covers
 

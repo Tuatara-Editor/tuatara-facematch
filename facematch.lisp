@@ -1,6 +1,6 @@
 ;;;; facematch.lisp --- How probable it is that candidate photos show the person of master photos: facematch.
 ;;;; Copyright (C) 2026 Michael A Jones.  GPL-3.0-or-later; see LICENSE.
-;;;; Needs: Tuatara 0.90.52
+;;;; Needs: Tuatara 0.90.70
 ;;;;
 ;;;; A package, not part of the editor: loaded by (load-package "facematch")
 ;;;; in the init file. It drives the facematch engine, kept beside it in
@@ -45,6 +45,11 @@
 - a path from / or ~: that program, anywhere, its AppImage too
   (\"~/Applications/facematch-x86_64.AppImage\")."
   :values string)
+
+(declare-package-needs
+ '("facematch" "ranks photos by how probable it is that they show a person" :required t
+   :setting *facematch-program* :oldest "1.2.0" :newest "1.3.1"
+   :install "get it from github.com/Tuatara-Editor/tuatara-facematch"))
 
 (define-package-setting *facematch-detection-confidence* nil
   "How sure the face detector must be for a face to count.
@@ -94,25 +99,16 @@ their copies as the sandbox shows them, with CONFIDENCE for the run."
           (list "--json" "--candidate")
           candidates))
 
-(defparameter *facematch-getting-words*
-  "get it from github.com/Tuatara-Editor/tuatara-facematch, or give its path in *facematch-program*"
-  "What to do when the facematch engine is not there, as said wherever that is found.")
-
-(defun facematch-missing-words ()
-  "What is said when the facematch engine is not there, and what to do then."
-  (format nil "The facematch engine is not there: ~a" *facematch-getting-words*))
-
 (defun facematch-work (job)
   "What a comparison does: runs the engine shut in on copies of the photos
 \(RUN-ON-COPIES-FOR-REPORT), and keeps its ranking, or why there is none."
   (multiple-value-bind (report names failure)
-      (run-on-copies-for-report *facematch-program*
+      (run-on-copies-for-report (package-program '*facematch-program*)
                                 (list (cons "master" (facematch-job-masters job))
                                       (cons "candidate" (facematch-job-candidates job)))
                                 (lambda (masters candidates)
                                   (facematch-arguments masters candidates (facematch-job-confidence job)))
                                 :label "The engine" :seconds-setting '*facematch-seconds*
-                                :missing (facematch-missing-words)
                                 :memory (* 16 1024 1024 1024) :cancel (job-cancel job))
     (if (null report)
         (setf (facematch-job-failure job) failure)
@@ -273,9 +269,8 @@ in a list of its own."
             ((null masters) (message "No master photo is marked: \\<rimu-mode>\\[rimu-mark-master] marks one"))
             ((null candidates)
              (message "No candidate is marked in this directory: \\<rimu-mode>\\[list-mark-entry] marks one"))
-            ((null (user-program-path *facematch-program*))
-             (message "~a" (facematch-missing-words)))
-            (t (let ((confidence (facematch-confidence confidence-asked)))
+            (t (package-program '*facematch-program*)
+               (let ((confidence (facematch-confidence confidence-asked)))
                  (start-job-thread (make-facematch-job buffer masters candidates confidence here) #'facematch-work
                                    :name "tuatara facematch")
                  (message "Comparing ~d candidate~:p with ~d master photo~:p..."
@@ -311,21 +306,13 @@ this run. Where the ranking shows already, show the list as it was instead."
 
 ;;; Loading
 
-(defun facematch-health-words ()
-  "What compares faces by probability here, as \\[check-health] says it."
-  (let ((program (user-program-path *facematch-program*)))
-    (program-health-words "Faces ranked by probability" (and program (abbreviated-path program))
-                          *facematch-getting-words*)))
-
 (defun install-facematch ()
-  "Bind facematch's keys in rimu, give rimu the ranking column, and have
-\\[check-health] say what it runs."
+  "Bind facematch's keys in rimu, and give rimu the ranking column."
   ;; under C-c f, as the one-letter keys of a list are under C-c too
   (define-keys *rimu-keymap* '(("C-c f f" facematch-compare) ("C-c f r" facematch-rank-here)))
   (label-keys *rimu-keymap* '(("C-c f" "faces")))
   (rimu-set-column :facematch #'facematch-ranking-cells :place :before :shown 'facematch-ranking-shown-p
                    :documentation "The ranking of the last comparison of faces (facematch).")
-  (commands-for-mode 'rimu-mode "a rimu list, with the facematch package" 'facematch-compare 'facematch-rank-here)
-  (pushnew 'facematch-health-words *health-decoder-functions*))
+  (commands-for-mode 'rimu-mode "a rimu list, with the facematch package" 'facematch-compare 'facematch-rank-here))
 
 (install-facematch)
