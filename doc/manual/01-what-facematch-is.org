@@ -14,10 +14,11 @@ and the words the Office of the Director of National Intelligence (ODNI) uses
 for it, such as "Almost certain" or "Unlikely".
 
 It is a package, not part of the editor, and it does no face recognition
-itself. The comparison is done by the facematch engine, a project of its own
-at github.com/YardQuit/facematch. The engine is InsightFace with the
-AuraFace-v1 model and the YuNet face detector, made into one AppImage. The
-package starts it in the background, shut in Tuatara's sandbox (chapter 4).
+itself. The comparison is done by the facematch engine, kept beside the
+package at github.com/Tuatara-Editor/tuatara-facematch. The engine finds
+faces with the YuNet detector and compares them with the AuraFace-v1 model,
+made into one AppImage for each processor, x86_64 and aarch64. The package
+starts it in the background, shut in Tuatara's sandbox (chapter 4).
 
 ** Checking the engine
 

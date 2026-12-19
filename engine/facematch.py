@@ -11,9 +11,9 @@ shows the same person: the probability, its words on the ODNI's scale
 the candidates ranked most probable first.
 
 Faces are found with YuNet (OpenCV Zoo, MIT), aligned on their five
-landmarks with InsightFace's norm_crop, and made 512 numbers by AuraFace-v1
-(fal, Apache 2.0) through InsightFace's ArcFace runner. Several masters are
-averaged into one template. A similarity becomes a probability by the
+landmarks as InsightFace aligns them, and made 512 numbers by AuraFace-v1
+(fal, Apache 2.0) run by ONNX Runtime. Several masters are averaged into one
+template. A similarity becomes a probability by the
 logistic curves in calibration.json, fitted on LFW at even odds
 (calibrate.py): one for one face against one, others for templates of 2 to
 5 masters, the likeliest of several faces in a photo weighed against the
@@ -30,13 +30,9 @@ import math
 import os
 import sys
 
-# InsightFace loads albumentations, which otherwise looks for updates on the internet
-os.environ.setdefault("NO_ALBUMENTATIONS_UPDATE", "1")
-
 import cv2
 import numpy as np
-from insightface.model_zoo.arcface_onnx import ArcFaceONNX
-from insightface.utils.face_align import norm_crop
+import onnxruntime
 
 # a few threads: each costs address space, which the sandbox holds the engine to
 cv2.setNumThreads(4)
@@ -72,6 +68,27 @@ def models_folder(given):
     return os.path.join(os.path.dirname(os.path.abspath(__file__)), "models")
 
 
+# Where the recogniser was trained to find a face's landmarks in its square of
+# FACE_SIDE pixels: the eyes, the nose, the corners of the mouth (ArcFace's
+# template, as InsightFace gives it).
+FACE_SIDE = 112
+LANDMARKS = np.array([[38.2946, 51.6963], [73.5318, 51.5014], [56.0252, 71.7366],
+                      [41.5493, 92.3655], [70.7299, 92.2041]])
+
+
+def aligned_face(image, landmarks):
+    """The face in IMAGE whose five landmarks are LANDMARKS, rows of x and y,
+    as the recogniser takes it: turned, scaled and moved so that they come
+    nearest to the template's in least squares, never mirrored."""
+    # as complex numbers, turning and scaling is one multiplication
+    here = landmarks[:, 0].astype(float) + 1j * landmarks[:, 1]
+    there = LANDMARKS[:, 0] + 1j * LANDMARKS[:, 1]
+    turn = np.vdot(here - here.mean(), there - there.mean()) / np.vdot(here - here.mean(), here - here.mean()).real
+    move = there.mean() - turn * here.mean()
+    matrix = np.array([[turn.real, -turn.imag, move.real], [turn.imag, turn.real, move.imag]])
+    return cv2.warpAffine(image, matrix, (FACE_SIDE, FACE_SIDE), borderValue=0.0)
+
+
 class Faces:
     """The detector and the recogniser, loaded once."""
 
@@ -80,8 +97,8 @@ class Faces:
         least CONFIDENCE (above 0, at most 1) sure of it."""
         self.detector = cv2.FaceDetectorYN.create(os.path.join(folder, DETECTOR), "", (320, 320),
                                                   score_threshold=confidence, nms_threshold=0.3, top_k=50)
-        self.recogniser = ArcFaceONNX(model_file=os.path.join(folder, RECOGNISER))
-        self.recogniser.prepare(ctx_id=-1)
+        self.recogniser = onnxruntime.InferenceSession(os.path.join(folder, RECOGNISER),
+                                                       providers=["CPUExecutionProvider"])
 
     def embeddings(self, path):
         """Each face in the photo at PATH as (embedding, area), the embedding of
@@ -91,10 +108,15 @@ class Faces:
         faces = []
         for row in self.detect(image):
             landmarks = row[4:14].reshape(5, 2).astype(np.float32)
-            aligned = norm_crop(image, landmark=landmarks, image_size=112)
-            vector = self.recogniser.get_feat(aligned).flatten()
+            vector = self.measure(aligned_face(image, landmarks))
             faces.append((vector / np.linalg.norm(vector), float(row[2] * row[3])))
         return faces
+
+    def measure(self, face):
+        """The 512 numbers the recogniser makes of FACE, as ALIGNED_FACE gives
+        it: its colours in the order red, green, blue, from -1 to 1."""
+        blob = cv2.dnn.blobFromImage(face, 1 / 127.5, (FACE_SIDE, FACE_SIDE), (127.5, 127.5, 127.5), swapRB=True)
+        return self.recogniser.run(None, {self.recogniser.get_inputs()[0].name: blob})[0].flatten()
 
     def detect(self, image):
         """The faces YuNet finds in IMAGE, each a row of its box, landmarks

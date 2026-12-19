@@ -1,0 +1,40 @@
+# Runs the engine's tests on every push to main and every pull request that
+# touches it, with the very Python and packages an AppImage is made of, on
+# both processors a release is built for. A change to the Lisp package alone
+# runs nothing here.
+name: Engine tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'engine/**'
+      - '.github/workflows/engine-tests.yml'
+  pull_request:
+    paths:
+      - 'engine/**'
+      - '.github/workflows/engine-tests.yml'
+
+# Nothing here publishes anything; reading the checkout is all it needs.
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Engine (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test
+        run: ./build-appimage.sh --test

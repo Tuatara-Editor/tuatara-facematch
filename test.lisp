@@ -165,7 +165,7 @@ and turns as QUEUE-TEST-KEYS takes them, so that they come only after it."
   (let ((program tuatara-user:*facematch-program*))
     (unwind-protect
          (progn (setf tuatara-user:*facematch-program* "/no/such/facematch")
-                (true (search "by none: get it from github.com/YardQuit/facematch"
+                (true (search "by none: get it from github.com/Tuatara-Editor/tuatara-facematch"
                               (facematch::facematch-health-words))))
       (setf tuatara-user:*facematch-program* program))))
 

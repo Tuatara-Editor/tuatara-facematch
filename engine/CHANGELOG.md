@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+facematch is kept with the Tuatara package it drives, in `engine/` of
+github.com/Tuatara-Editor/tuatara-facematch, and released from there. Earlier
+releases came from YardQuit/facematch.
+
+Each release has an AppImage for aarch64 beside the one for x86_64, of the
+same versions of everything in it.
+
+InsightFace is no longer carried. facematch used two small parts of it, the
+fit of a face's landmarks to ArcFace's template and the call of the model,
+and has its own now, which agree with InsightFace's to within 0.0001 pixels
+and 0.0005 in similarity. With it go 44 of 51 Python packages, the compiler
+the build needed, and over 120 MB of the AppImage.
+
 ## 1.2.1
 
 `calibrate.py` also scores its held-out crowds and templates as facematch

@@ -3,11 +3,11 @@
 ;;;; Needs: Tuatara 0.90.52
 ;;;;
 ;;;; A package, not part of the editor: loaded by (load-package "facematch")
-;;;; in the init file. It drives the facematch engine, a project of its own
-;;;; (github.com/YardQuit/facematch), released as one AppImage: InsightFace
-;;;; with AuraFace-v1 and YuNet, its similarities made probabilities by a
-;;;; curve fitted on LFW. The engine is never downloaded from here: it is
-;;;; the file *facematch-program* names.
+;;;; in the init file. It drives the facematch engine, kept beside it in
+;;;; engine/ and released as one AppImage for each processor: AuraFace-v1
+;;;; and YuNet run by ONNX Runtime and OpenCV, its similarities made
+;;;; probabilities by a curve fitted on LFW. The engine is never downloaded
+;;;; from here: it is the file *facematch-program* names.
 ;;;;
 ;;;; Photos are chosen in rimu, its preview showing each: M-x rimu-mark-master
 ;;;; marks a master photo of the person looked for (in any list, since masters
@@ -95,7 +95,7 @@ their copies as the sandbox shows them, with CONFIDENCE for the run."
           candidates))
 
 (defparameter *facematch-getting-words*
-  "get it from github.com/YardQuit/facematch, or give its path in *facematch-program*"
+  "get it from github.com/Tuatara-Editor/tuatara-facematch, or give its path in *facematch-program*"
   "What to do when the facematch engine is not there, as said wherever that is found.")
 
 (defun facematch-missing-words ()

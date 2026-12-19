@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Copyright (C) 2026 Michael A Jones.  GPL-3.0-or-later; see LICENSE.
-# Make build/facematch-x86_64.AppImage, the facematch engine with all it
-# needs in one file that installs nothing: a relocatable Python
-# (python-build-standalone), InsightFace with its dependencies, ONNX Runtime
-# and OpenCV, the models (YuNet from OpenCV Zoo, MIT; AuraFace-v1's
-# glintr100.onnx from fal, Apache 2.0) with their licences, and
-# calibration.json. Built in an Ubuntu 24.04 podman container, so that it
-# runs where glibc is 2.39 or later.
+# Make build/facematch-x86_64.AppImage, or facematch-aarch64.AppImage, the
+# facematch engine with all it needs in one file that installs nothing: a
+# relocatable Python (python-build-standalone), ONNX Runtime, OpenCV and
+# Pillow with what they need, the models (YuNet from OpenCV Zoo, MIT;
+# AuraFace-v1's glintr100.onnx from fal, Apache 2.0) with their licences, and
+# calibration.json. Nothing is compiled. Built in an Ubuntu 24.04 podman container,
+# so that it runs where glibc is 2.39 or later.
 #
 # Every download is pinned: the files by their SHA-256, the models by the
 # commit of the repository they come from as well, the Python packages by
@@ -15,6 +15,10 @@
 # build, which the container may only read; the container is named after
 # requirements.txt, the Python and the image, so a change to any of them is
 # built in a new one.
+#
+# It is built for this machine's processor. FACEMATCH_PROCESSOR=aarch64 (or
+# x86_64) builds for the other, where the kernel can run its programs through
+# qemu: much slower, and the release builds each on its own processor.
 #
 # Usage: ./build-appimage.sh            the AppImage (calibration.json must exist)
 #        ./build-appimage.sh --env      only the container's Python with its
@@ -37,10 +41,29 @@ here="$(cd "$(dirname "$0")" && pwd)"
 build="$here/build"
 cache="$build/cache"
 mkdir -p "$cache/models"
+processor="${FACEMATCH_PROCESSOR:-$(uname -m)}"
+appimage="$build/facematch-$processor.AppImage"
 image=docker.io/library/ubuntu:24.04@sha256:68ee22004a9109b44973313b02ff7b1de250f1de0f5ecb628d73f579aaff33ac
 
-python_url=https://github.com/astral-sh/python-build-standalone/releases/download/20261026/cpython-3.14.10+20261026-x86_64-unknown-linux-gnu-install_only.tar.gz
-python_sha256=1b38024924eb7f4cf0cab45d7b871d1f1991354190fccd2625ac7529a43786e2
+# what differs from one processor to the other: the Python, the AppImage's runtime
+case "$processor" in
+  x86_64)
+    python_sha256=1b38024924eb7f4cf0cab45d7b871d1f1991354190fccd2625ac7529a43786e2
+    runtime_sha256=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d ;;
+  aarch64)
+    python_sha256=dcc31ce7b9ddbbffac160da7fff0cc069054f43eca52382a7d0eebf94e985b88
+    runtime_sha256=00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444 ;;
+  *) echo "no facematch for the processor $processor: x86_64 or aarch64" >&2; exit 2 ;;
+esac
+python_url=https://github.com/astral-sh/python-build-standalone/releases/download/20261026/cpython-3.14.10+20261026-$processor-unknown-linux-gnu-install_only.tar.gz
+runtime_url=https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-$processor
+# appimagetool runs on this machine, whichever processor it packs for
+tool="$(uname -m)"
+case "$tool" in
+  x86_64) appimagetool_sha256=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0 ;;
+  aarch64) appimagetool_sha256=f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158 ;;
+esac
+appimagetool_url=https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-$tool.AppImage
 
 # "cache-ro": containers made before the cache was mounted read-only could write to it
 container="facematch-build-$( (cat "$here/requirements.txt"; echo "$python_sha256 $image cache-ro") |
@@ -54,10 +77,6 @@ yunet_licence_sha256=c83b8120c50ccbd4c4f96edf53141bdd566ebb8f8e9227e415326aa1b1a
 auraface=https://huggingface.co/fal/AuraFace-v1/resolve/af6d057c9b0ec4071d4c49c80e3539258798b609
 auraface_sha256=a7933ea5330113b01c9b60351d8f4c33003f145d8470ac5f0e52ee2effe25c60
 auraface_licence_sha256=609e2cb599f84aaa41d8ef29d8fdb04d164fab22e8d9292ca34a599d0f56a338
-appimagetool_url=https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
-appimagetool_sha256=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
-runtime_url=https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
-runtime_sha256=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
 
 verify() {  # stop unless the file $1 has the SHA-256 $2
   echo "$2  $1" | sha256sum -c --status || { echo "$1 changed since it was checked: not used" >&2; exit 1; }
@@ -73,14 +92,14 @@ fetch() {  # download $1 to $2 unless it is there with SHA-256 $3; a download th
     mv "$2.part" "$2"
   fi
 }
-fetch "$python_url" "$cache/python.tar.gz" "$python_sha256"
+fetch "$python_url" "$cache/python-$processor.tar.gz" "$python_sha256"
 fetch "$yunet_url" "$cache/models/face_detection_yunet_2023mar.onnx" "$yunet_sha256"
 fetch "$yunet_licence_url" "$cache/models/LICENSE-YuNet" "$yunet_licence_sha256"
 fetch "$auraface/glintr100.onnx" "$cache/models/glintr100.onnx" "$auraface_sha256"
 fetch "$auraface/LICENSE.md" "$cache/models/LICENSE-AuraFace.md" "$auraface_licence_sha256"
-fetch "$appimagetool_url" "$cache/appimagetool-x86_64.AppImage" "$appimagetool_sha256"
-fetch "$runtime_url" "$cache/runtime-x86_64" "$runtime_sha256"
-chmod +x "$cache/appimagetool-x86_64.AppImage"
+fetch "$appimagetool_url" "$cache/appimagetool-$tool.AppImage" "$appimagetool_sha256"
+fetch "$runtime_url" "$cache/runtime-$processor" "$runtime_sha256"
+chmod +x "$cache/appimagetool-$tool.AppImage"
 
 # a container made before the project moved holds a cache folder that is gone: made again
 if podman container exists "$container"; then
@@ -90,40 +109,28 @@ fi
 # stopped when the build ends, however it ends; --env leaves it running
 [ "$mode" = --env ] || trap 'podman stop -t 0 "$container" >/dev/null 2>&1 || true' EXIT
 if ! podman container exists "$container"; then
-  podman run -d --name "$container" -v "$cache:/cache:ro,z" "$image" sleep infinity >/dev/null
-  # a container whose setup failed is not kept, or the next build would take it as ready
-  podman exec "$container" sh -c 'DEBIAN_FRONTEND=noninteractive apt-get update -qq &&
-    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq build-essential >/dev/null' ||
-    { podman rm -f "$container" >/dev/null; exit 1; }
+  podman run -d --arch "$processor" --name "$container" -v "$cache:/cache:ro,z" "$image" sleep infinity >/dev/null
 fi
 podman start "$container" >/dev/null
 others=$(podman ps -a --format '{{.Names}}' | grep '^facematch-build-' | grep -vx "$container" || true)
 [ -z "$others" ] || echo "containers of earlier builds, no longer used: $(echo $others)" >&2
 podman cp "$here/requirements.txt" "$container:/tmp/requirements.txt"
-# the Python and its packages, made once: InsightFace builds its C parts here
+# the Python and its packages, made once
 podman exec "$container" bash -c '
   set -e
   if [ ! -x /opt/AppDir/usr/python/bin/python3 ]; then
     # unpacked aside and moved in whole, so that a broken unpacking is never taken as done
     rm -rf /opt/python.part && mkdir -p /opt/python.part /opt/AppDir/usr
-    tar -xzf /cache/python.tar.gz -C /opt/python.part
+    tar -xzf /cache/python-$(uname -m).tar.gz -C /opt/python.part
     rm -rf /opt/AppDir/usr/python && mv /opt/python.part/python /opt/AppDir/usr/python
   fi
   py=/opt/AppDir/usr/python/bin/python3
-  export NO_ALBUMENTATIONS_UPDATE=1 PIP_DISABLE_PIP_VERSION_CHECK=1 PYTHONDONTWRITEBYTECODE=1
-  install="$py -m pip install -q --no-cache-dir --require-hashes --no-deps"
-  if ! $py -c "import insightface" 2>/dev/null; then
-    # every package but InsightFace first, among them what it is built with; each package
-    # in requirements.txt starts a line with its name, its hashes on the lines below
-    req=/tmp/requirements.txt
-    awk "/^insightface==/ {skip=1; next} /^[^ ]/ {skip=0} !skip" $req > /tmp/without-insightface.txt
-    awk "/^insightface==/ {take=1; print; next} /^[^ ]/ {take=0} take" $req > /tmp/insightface.txt
-    $install -r /tmp/without-insightface.txt
-    # InsightFace compiled with the system compiler, against the numpy just installed
-    CC=gcc CXX=g++ $install --no-build-isolation -r /tmp/insightface.txt
+  export PIP_DISABLE_PIP_VERSION_CHECK=1 PYTHONDONTWRITEBYTECODE=1
+  if ! $py -c "import onnxruntime, cv2, PIL" 2>/dev/null; then
+    $py -m pip install -q --no-cache-dir --no-deps --require-hashes --only-binary :all: -r /tmp/requirements.txt
   fi
   $py -m pip check
-  $py -c "import insightface, onnxruntime, cv2, numpy"'
+  $py -c "import onnxruntime, cv2, numpy, PIL"'
 if [ "$mode" = --env ]; then
   echo "the engine Python is ready in the container $container, at /opt/AppDir/usr/python"
   exit 0
@@ -131,9 +138,9 @@ fi
 
 # -E -s and not -I, which would also leave out the script's folder, where calibrate.py finds facematch.py
 run() {  # run the container's Python in /engine-run with the arguments given
-  podman exec -w /engine-run -e NO_ALBUMENTATIONS_UPDATE=1 -e FACEMATCH_MODELS=/engine-run/models \
+  podman exec -w /engine-run -e FACEMATCH_MODELS=/engine-run/models \
     -e FACEMATCH_LFW="${lfw:-}" "$container" \
-    /opt/AppDir/usr/python/bin/python3 -E -s -B -W ignore::FutureWarning "$@"
+    /opt/AppDir/usr/python/bin/python3 -E -s -B "$@"
 }
 fresh() {  # an empty /engine-run in the container, facematch.py and calibrate.py copied in
   podman exec "$container" rm -rf /engine-run
@@ -183,8 +190,8 @@ podman exec "$container" bash -c '
   cat > $app/AppRun <<"EOF"
 #!/bin/sh
 here="$(dirname "$(readlink -f "$0")")"
-export APPDIR="$here" NO_ALBUMENTATIONS_UPDATE=1 OMP_NUM_THREADS=4 MALLOC_ARENA_MAX=2
-exec "$here/usr/python/bin/python3" -I -s -W ignore::FutureWarning "$here/usr/share/facematch/facematch.py" "$@"
+export APPDIR="$here" OMP_NUM_THREADS=4 MALLOC_ARENA_MAX=2
+exec "$here/usr/python/bin/python3" -I "$here/usr/share/facematch/facematch.py" "$@"
 EOF
   chmod +x $app/AppRun
   printf "[Desktop Entry]\nType=Application\nName=facematch\nExec=facematch\nIcon=facematch\nTerminal=true\n%s\n" \
@@ -203,8 +210,8 @@ while IFS= read -r -d '' link; do
 done < <(find "$appdir" -type l -print0)
 cp --remove-destination "$here/LICENSE" "$build/AppDir/usr/share/facematch/licenses/LICENSE-facematch"
 cp --remove-destination "$here/facematch.png" "$build/AppDir/facematch.png"
-verify "$cache/appimagetool-x86_64.AppImage" "$appimagetool_sha256"
-verify "$cache/runtime-x86_64" "$runtime_sha256"
-ARCH=x86_64 "$cache/appimagetool-x86_64.AppImage" --appimage-extract-and-run --no-appstream \
-  --runtime-file "$cache/runtime-x86_64" "$build/AppDir" "$build/facematch-x86_64.AppImage" >/dev/null
-echo "$build/facematch-x86_64.AppImage"
+verify "$cache/appimagetool-$tool.AppImage" "$appimagetool_sha256"
+verify "$cache/runtime-$processor" "$runtime_sha256"
+ARCH=$processor "$cache/appimagetool-$tool.AppImage" --appimage-extract-and-run --no-appstream \
+  --runtime-file "$cache/runtime-$processor" "$build/AppDir" "$appimage" >/dev/null
+echo "$appimage"

@@ -7,14 +7,14 @@ to *Almost no chance*) and the similarity behind it, the candidates ranked
 most probable first.
 
 It runs on its own from a terminal, and it is the engine of the facematch
-package for the Tuatara editor, which chooses the photos in its file lists
-and shows the ranking beside them.
+package for the Tuatara editor, kept in the directory above this one, which
+chooses the photos in its file lists and shows the ranking beside them.
 
 | Step | What does it | Licence |
 |---|---|---|
 | Find the faces and their five landmarks | YuNet 2023mar (OpenCV Zoo) | MIT |
-| Align each face | InsightFace's `norm_crop` | MIT (code) |
-| Make it 512 numbers | AuraFace-v1's `glintr100.onnx` (fal), run by InsightFace's ArcFace runner on ONNX Runtime | Apache 2.0 |
+| Align each face | five landmarks fitted to ArcFace's template, as InsightFace does | — |
+| Make it 512 numbers | AuraFace-v1's `glintr100.onnx` (fal), run by ONNX Runtime | Apache 2.0 |
 | Similarity to probability | a logistic curve fitted on LFW (`calibration.json`) | — |
 
 Only AuraFace's own model file is taken from its repository: the other files
@@ -22,23 +22,25 @@ there carry the names of InsightFace's research-only models.
 
 ## Getting it
 
-Each release has `facematch-x86_64.AppImage`, one file with everything in it,
-and `SHA256SUMS`. It runs on x86-64 Linux with glibc 2.39 or later, installs
-nothing and never goes on the internet.
+Each release has `facematch-x86_64.AppImage` and `facematch-aarch64.AppImage`,
+each one file with everything in it, and their `SHA256SUMS`. They run on Linux
+with glibc 2.39 or later on the processor they name, install nothing and never
+go on the internet.
 
 ```sh
-curl -LO https://github.com/YardQuit/facematch/releases/download/1.2.1/facematch-x86_64.AppImage
-curl -LO https://github.com/YardQuit/facematch/releases/download/1.2.1/SHA256SUMS
-sha256sum -c SHA256SUMS
-chmod +x facematch-x86_64.AppImage
-mkdir -p ~/Applications && mv facematch-x86_64.AppImage ~/Applications/
+release=https://github.com/Tuatara-Editor/tuatara-facematch/releases/latest/download
+curl -LO "$release/facematch-$(uname -m).AppImage"
+curl -LO "$release/SHA256SUMS"
+sha256sum -c --ignore-missing SHA256SUMS
+chmod +x facematch-*.AppImage
+mkdir -p ~/Applications && mv facematch-*.AppImage ~/Applications/
 ```
 
 For Tuatara, name it in `~/.config/tuatara/init.lisp`; `M-x check-health`
 says whether it is found:
 
 ```lisp
-(load-package "facematch" :source "tuatara-packages"
+(load-package "facematch" :source "https://github.com/Tuatara-Editor/tuatara-facematch"
   :config
   (setf *facematch-program* "~/Applications/facematch-x86_64.AppImage"))
 ```
@@ -86,27 +88,28 @@ for a face to count; `--models` names another folder of the models and
 ./build-appimage.sh
 ```
 
-makes `build/facematch-x86_64.AppImage` in an Ubuntu 24.04 podman container:
+makes `build/facematch-x86_64.AppImage` (or `-aarch64`, on a machine of that
+processor) in an Ubuntu 24.04 podman container:
 a relocatable Python (python-build-standalone 3.14), numpy 2.5, ONNX Runtime
-1.31, OpenCV 4.14 and InsightFace 0.7.3 (its C parts compiled there against
-that numpy), the two models with their licences, `facematch.py` and
-`calibration.json`.
+1.31, OpenCV 4.14 and Pillow 13.0, the two models with their licences,
+`facematch.py` and `calibration.json`. Nothing is compiled.
 Every download is pinned: files by their SHA-256, the models by the commit of
 their repository too, and the Python packages by the hashes in
-`requirements.txt`. Downloads are kept in `build/cache/`. The AppImage sets
-`NO_ALBUMENTATIONS_UPDATE=1`, so that a library InsightFace loads never looks
-for updates on the internet.
+`requirements.txt`. Downloads are kept in `build/cache/`.
 
-`requirements.txt` holds one hash for each package: that of the file pip
-chooses in the container. To remake it, install the pins of the engine
-(numpy, ONNX Runtime, OpenCV, InsightFace with `--no-build-isolation`) into
-the container's Python, take `pip freeze --all` without pip, `pip download
---no-deps` those versions and write each with its file's SHA-256, checked
-against the digest PyPI shows for that file.
+`FACEMATCH_PROCESSOR=aarch64 ./build-appimage.sh` builds for the other
+processor, where qemu is set up to run its programs; it is much slower.
+
+`requirements.txt` holds one hash for each file pip chooses in the container:
+one for a package that is the same everywhere, two for one built for each
+processor, x86_64 first. To remake it, install the pins of the engine (numpy,
+ONNX Runtime, OpenCV, Pillow) into the container's Python, take `pip freeze
+--all` without pip, `pip download --no-deps` those versions and write each
+with its file's SHA-256, checked against the digest PyPI shows for that file.
 
 A release is made by pushing a version tag (`1.2.1`): the workflow runs the
-tests, builds the AppImage from that tag, runs it, and publishes it with its
-`SHA256SUMS`.
+tests, builds the AppImage from that tag and runs it, on a machine of each
+processor, and publishes both with their `SHA256SUMS`.
 
 ## Testing
 
@@ -121,9 +124,8 @@ same as the AppImage's. The second form also gives it the pinned `lfw.tgz`
 those tests are skipped. Besides that archive, the tests read only files
 they make themselves.
 
-The first run sets up the container as a build does (Ubuntu's compiler, the
-Python packages, InsightFace compiled), and every run needs the models in
-`build/cache/` and `calibration.json`. The release workflow runs the tests
+The first run sets up the container as a build does, and every run needs the models in
+`build/cache/` and `calibration.json`. The workflows run the tests
 without `lfw.tgz`, so those comparing faces from it are run only here.
 
 ## Calibrating

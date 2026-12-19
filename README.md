@@ -9,8 +9,8 @@ the Director of National Intelligence (ODNI) uses for it.
 
 The photos are chosen in rimu, with its preview showing each: master photos
 marked `M`, candidates marked `>`. The comparison runs in the background, shut
-in Tuatara's sandbox, by the facematch engine: InsightFace with the AuraFace-v1
-model, in one AppImage. One of the Tuatara project's packages, not part of the
+in Tuatara's sandbox, by the facematch engine: the AuraFace-v1 model run by ONNX
+Runtime, in one AppImage. One of the Tuatara project's packages, not part of the
 editor.
 
 The manual says how to compare, what a probability means and where it should
@@ -25,9 +25,11 @@ setting.
 ## What it needs
 
 - Tuatara 0.90.52 or later.
-- The facematch engine, an AppImage (below). It is a project of its own,
-  [github.com/YardQuit/facematch](https://github.com/YardQuit/facematch),
-  where each release has `facematch-x86_64.AppImage` and its `SHA256SUMS`.
+- The facematch engine, an AppImage (below). Its source is in
+  [engine/](engine/README.md), and this repository's
+  [releases](https://github.com/Tuatara-Editor/tuatara-facematch/releases) are
+  the engine's: `facematch-x86_64.AppImage`, `facematch-aarch64.AppImage` and
+  their `SHA256SUMS`.
 - On Arch and Omarchy, an AppImage needs FUSE 2 to run:
   `sudo pacman -S fuse2`.
 
@@ -37,19 +39,22 @@ engine's README says how to build it yourself instead.
 ## Installing it, step by step
 
 1. **Get the engine.** Download the AppImage and its `SHA256SUMS`, check the one
-   against the other, and keep the AppImage where you like:
+   against the other, and keep the AppImage where you like (`uname -m` names
+   this machine's processor, `x86_64` or `aarch64`):
 
    ```sh
-   curl -LO https://github.com/YardQuit/facematch/releases/download/1.0.0/facematch-x86_64.AppImage
-   curl -LO https://github.com/YardQuit/facematch/releases/download/1.0.0/SHA256SUMS
-   sha256sum -c SHA256SUMS
-   chmod +x facematch-x86_64.AppImage
-   mkdir -p ~/Applications && mv facematch-x86_64.AppImage ~/Applications/
+   release=https://github.com/Tuatara-Editor/tuatara-facematch/releases/latest/download
+   curl -LO "$release/facematch-$(uname -m).AppImage"
+   curl -LO "$release/SHA256SUMS"
+   sha256sum -c --ignore-missing SHA256SUMS
+   chmod +x facematch-*.AppImage
+   mkdir -p ~/Applications && mv facematch-*.AppImage ~/Applications/
    ```
 
 2. **Open your init file**: in Tuatara press `C-x C-f`, type
    `~/.config/tuatara/init.lisp` and press `RET`.
-3. **Add these lines** to it, the path being where you put the engine:
+3. **Add these lines** to it, the path being where you put the engine and its
+   name the one for your processor:
 
    ```lisp
    (load-package "facematch" :source "https://github.com/Tuatara-Editor/tuatara-facematch"
@@ -89,7 +94,7 @@ internet".
 
 ## Credits
 
-- InsightFace (MIT): face alignment and the ArcFace runner.
+- InsightFace (MIT): the way a face is aligned, and the template it is fitted to.
 - AuraFace-v1, by fal (Apache 2.0): the face recognition model.
 - YuNet, from OpenCV Zoo (MIT): the face detector.
 - Labeled Faces in the Wild, University of Massachusetts, Amherst: the

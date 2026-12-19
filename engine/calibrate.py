@@ -4,7 +4,7 @@
 
 """Fit how a similarity becomes a probability, on LFW's labelled pairs.
 
-Runs facematch's own pipeline (YuNet, norm_crop, AuraFace) over LFW's
+Runs facematch's own pipeline (YuNet, the alignment, AuraFace) over LFW's
 standard protocol, pairs.txt: ten folds of 300 pairs of one person and 300
 of two. For each fold a logistic curve P(same | similarity) is fitted on the
 other nine and scored on it (log loss, Brier score, accuracy at 50%), so the

@@ -388,16 +388,42 @@ class TestReadPhoto(unittest.TestCase):
             self.assertEqual((image.shape, image.dtype), ((30, 40, 3), np.uint8), name)
 
 
-class TestOffline(unittest.TestCase):
-    """Nothing the engine loads looks for updates on the internet."""
+class TestAlignment(unittest.TestCase):
+    """A face put where the recogniser was trained to find it."""
 
-    def test_update_check_turned_off(self):
-        env = {k: v for k, v in os.environ.items() if k != "NO_ALBUMENTATIONS_UPDATE"}
-        said = subprocess.run([sys.executable, "-I", "-c", "import os, sys; sys.path.insert(0, sys.argv[1]); "
-                               "import facematch; print(os.environ.get('NO_ALBUMENTATIONS_UPDATE'))",
-                               os.path.dirname(os.path.abspath(facematch.__file__))],
-                              env=env, capture_output=True, text=True, check=True).stdout
-        self.assertEqual(said.strip(), "1")
+    @staticmethod
+    def matrix(landmarks):
+        """The 2 by 3 matrix ALIGNED_FACE warps with for LANDMARKS."""
+        with mock.patch.object(cv2, "warpAffine") as warp:
+            facematch.aligned_face(None, np.asarray(landmarks, np.float32))
+        return warp.call_args.args[1]
+
+    def test_turned_scaled_and_moved_face_put_back(self):
+        turn = 2.5 * np.array([[math.cos(0.7), -math.sin(0.7)], [math.sin(0.7), math.cos(0.7)]])
+        matrix = self.matrix(facematch.LANDMARKS @ turn.T + [300, 120])
+        np.testing.assert_allclose(matrix[:, :2], np.linalg.inv(turn), atol=1e-6)
+        np.testing.assert_allclose(matrix @ [300, 120, 1], [0, 0], atol=1e-4)
+
+    def test_as_insightface_aligns(self):
+        # a face no turning fits exactly, and what InsightFace 0.7.3's estimate_norm says for it
+        landmarks = [[103.2, 98.7], [146.9, 101.4], [127.3, 125.8], [105.1, 149.6], [141.2, 152.3]]
+        expected = [[0.79844770, 0.04351742, -49.03625709], [-0.04351742, 0.79844770, -22.92396080]]
+        np.testing.assert_allclose(self.matrix(landmarks), expected, atol=1e-4)
+
+    def test_never_mirrored(self):
+        matrix = self.matrix(facematch.LANDMARKS * [-1, 1])
+        self.assertGreater(np.linalg.det(matrix[:, :2]), 0)
+
+
+class TestNothingExtraLoaded(unittest.TestCase):
+    """The engine loads what it uses and no more."""
+
+    def test_no_network_module_loaded(self):
+        loaded = subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
+                                 "import facematch; print(*sys.modules)",
+                                 os.path.dirname(os.path.abspath(facematch.__file__))],
+                                capture_output=True, text=True, check=True).stdout.split()
+        self.assertEqual({"requests", "urllib.request", "http.client", "ssl"} & set(loaded), set())
 
 
 MODELS = os.environ.get("FACEMATCH_MODELS")
