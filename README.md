@@ -39,20 +39,20 @@ engine's README says how to build it yourself instead.
 1. **Get the engine**, checked against the release's list of sums. On Fedora:
 
    ```sh
-   release=https://github.com/Tuatara-Editor/tuatara-facematch/releases/download/1.3.0
-   curl -LO $release/facematch-1.3.0-1.x86_64.rpm
+   release=https://github.com/Tuatara-Editor/tuatara-facematch/releases/download/1.3.1
+   curl -LO $release/facematch-1.3.1-1.x86_64.rpm
    curl -LO $release/SHA256SUMS
    sha256sum -c --ignore-missing SHA256SUMS
-   sudo dnf install ./facematch-1.3.0-1.x86_64.rpm
+   sudo dnf install ./facematch-1.3.1-1.x86_64.rpm
    ```
 
    | System | File | Command |
    |---|---|---|
-   | Fedora | `facematch-1.3.0-1.x86_64.rpm` | `sudo dnf install ./FILE` |
-   | Fedora, aarch64 | `facematch-1.3.0-1.aarch64.rpm` | `sudo dnf install ./FILE` |
-   | Ubuntu, Debian | `facematch_1.3.0-1_amd64.deb` | `sudo apt install ./FILE` |
-   | Ubuntu, Debian, aarch64 | `facematch_1.3.0-1_arm64.deb` | `sudo apt install ./FILE` |
-   | Arch, Omarchy | `facematch-1.3.0-1-x86_64.pkg.tar.zst` | `sudo pacman -U FILE` |
+   | Fedora | `facematch-1.3.1-1.x86_64.rpm` | `sudo dnf install ./FILE` |
+   | Fedora, aarch64 | `facematch-1.3.1-1.aarch64.rpm` | `sudo dnf install ./FILE` |
+   | Ubuntu, Debian | `facematch_1.3.1-1_amd64.deb` | `sudo apt install ./FILE` |
+   | Ubuntu, Debian, aarch64 | `facematch_1.3.1-1_arm64.deb` | `sudo apt install ./FILE` |
+   | Arch, Omarchy | `facematch-1.3.1-1-x86_64.pkg.tar.zst` | `sudo pacman -U FILE` |
 
    Elsewhere, take `facematch-x86_64.AppImage` or `facematch-aarch64.AppImage`,
    check it the same way, make it executable with `chmod +x` and keep it where

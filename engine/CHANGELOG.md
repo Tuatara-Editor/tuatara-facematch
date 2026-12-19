@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.1
+
+`--candidate` given more than once compares every photo named. Earlier
+versions compared only those after the last one and said nothing of the rest.
+Tuatara names all its candidates after one `--candidate`, so its rankings were
+complete.
+
 ## 1.3.0
 
 facematch no longer lets ONNX Runtime report to Microsoft. The Linux builds

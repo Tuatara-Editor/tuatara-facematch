@@ -37,7 +37,7 @@ import onnxruntime
 # a few threads: each costs address space, which the sandbox holds the engine to
 cv2.setNumThreads(4)
 
-VERSION = "1.3.0"
+VERSION = "1.3.1"
 
 DETECTOR = "face_detection_yunet_2023mar.onnx"
 RECOGNISER = "glintr100.onnx"
@@ -344,7 +344,8 @@ def command_line():
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--master", action="append", required=True, metavar="PHOTO",
                         help="a photo of the person looked for; given once for each, several are averaged")
-    parser.add_argument("--candidate", nargs="+", required=True, metavar="PHOTO", help="the photos compared")
+    parser.add_argument("--candidate", nargs="+", action="extend", required=True, metavar="PHOTO",
+                        help="the photos compared; may be given more than once")
     parser.add_argument("--detection-confidence", type=float, default=0.7,
                         help="how sure the detector must be for a face to count, above 0 and at most 1 (0.7)")
     parser.add_argument("--models", metavar="DIR", help="another directory of the models and calibration.json")

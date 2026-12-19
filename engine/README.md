@@ -108,7 +108,7 @@ Tuatara source tree beside this repository, for the images Tuatara pins.
 (FFmpeg in OpenCV, GCC's runtime libraries in OpenCV and numpy), which each
 release has as `facematch-library-sources.tar.zst`.
 
-A release is made by pushing a version tag (`1.3.0`): the workflow tests and
+A release is made by pushing a version tag (`1.3.1`): the workflow tests and
 builds it all from that tag, on a machine of each processor, and publishes it
 with its `SHA256SUMS`.
 

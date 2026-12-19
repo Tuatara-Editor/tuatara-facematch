@@ -44,6 +44,7 @@ Give it once for each photo.
 .TP
 .BI \-\-candidate " PHOTO" ...
 The photos compared with the masters.
+It may be given more than once.
 .TP
 .BI \-\-detection\-confidence " NUMBER"
 How sure the detector must be for a face to count, above 0 and at most 1.

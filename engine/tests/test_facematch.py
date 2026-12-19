@@ -420,6 +420,15 @@ class TestAlignment(unittest.TestCase):
         self.assertIsNone(facematch.aligned_face(image, np.full((5, 2), np.nan, np.float32)))
 
 
+class TestPhotosNamed(unittest.TestCase):
+    """Every photo named on the command line is compared."""
+
+    def test_candidate_given_more_than_once(self):
+        named = facematch.command_line().parse_args(
+            ["--master", "m.jpg", "--candidate", "a.jpg", "b.jpg", "--candidate", "c.jpg"])
+        self.assertEqual(named.candidate, ["a.jpg", "b.jpg", "c.jpg"])
+
+
 class TestManualPage(unittest.TestCase):
     """The manual page and --help tell of the same options."""
 
