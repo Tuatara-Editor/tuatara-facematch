@@ -35,10 +35,12 @@ lists the candidates with the most probable first. Each has its probability
 and the words the Office of the Director of National Intelligence (ODNI) uses
 for it, such as &quot;Almost certain&quot; or &quot;Unlikely&quot;.</p>
 <p>It is a package, not part of the editor, and it does no face recognition
-itself. The comparison is done by the facematch engine, a project of its own
-at github.com/YardQuit/facematch. The engine is InsightFace with the
-AuraFace-v1 model and the YuNet face detector, made into one AppImage. The
-package starts it in the background, shut in Tuatara's sandbox (chapter 4).</p>
+itself. The comparison is done by the facematch engine, kept beside the
+package at github.com/Tuatara-Editor/tuatara-facematch. The engine finds
+faces with the YuNet detector and compares them with the AuraFace-v1 model;
+it comes as a package for Fedora, Ubuntu, Debian and Arch (Arch on x86_64
+only), and as an AppImage. The package starts it in the background, shut in
+Tuatara's sandbox (chapter 4).</p>
 <h2 id="01-what-facematch-is--checking-the-engine"><span class="num">1.1</span> Checking the engine</h2>
 <p>The package never downloads the engine; the README says how to fetch it, what
 it needs and how to load the package. To see whether the engine is found, run
@@ -229,7 +231,7 @@ reads it. So the engine runs shut in Tuatara's sandbox:</p>
 <li>it sees private copies of the photos under names of its own, such as
   <code>master-1.jpg</code> and <code>candidate-2.png</code>. It never sees the photos' directories
   or names;</li>
-<li>its AppImage is unpacked once, outside the sandbox because it is your own
+<li>an AppImage of it is unpacked once, outside the sandbox because it is your own
   program, into Tuatara's cache. It is run from there read only, so no run can
   change it for the next one;</li>
 <li>it has no network, and nothing of yours but its own files;</li>
