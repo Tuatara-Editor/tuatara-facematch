@@ -18,10 +18,6 @@ logistic curves in calibration.json, fitted on LFW at even odds
 (calibrate.py): one for one face against one, others for templates of 2 to
 5 masters, the likeliest of several faces in a photo weighed against the
 best of as many strangers.
-
-Usage: facematch --master PHOTO [--master PHOTO...] --candidate PHOTO... [--json]
-                 [--detection-confidence 0.7] [--models DIR]
-       facematch --version
 """
 
 import argparse
@@ -30,6 +26,10 @@ import math
 import os
 import sys
 
+# ONNX Runtime otherwise keeps an identifier of this machine in the home directory
+# and sends Microsoft what it runs on; it looks for this when it is loaded
+os.environ["ORT_DISABLE_TELEMETRY"] = "1"
+
 import cv2
 import numpy as np
 import onnxruntime
@@ -37,7 +37,7 @@ import onnxruntime
 # a few threads: each costs address space, which the sandbox holds the engine to
 cv2.setNumThreads(4)
 
-VERSION = "1.2.1"
+VERSION = "1.3.0"
 
 DETECTOR = "face_detection_yunet_2023mar.onnx"
 RECOGNISER = "glintr100.onnx"
@@ -79,11 +79,15 @@ LANDMARKS = np.array([[38.2946, 51.6963], [73.5318, 51.5014], [56.0252, 71.7366]
 def aligned_face(image, landmarks):
     """The face in IMAGE whose five landmarks are LANDMARKS, rows of x and y,
     as the recogniser takes it: turned, scaled and moved so that they come
-    nearest to the template's in least squares, never mirrored."""
+    nearest to the template's in least squares, never mirrored; None when no
+    turning and scaling does, as when they all fall on one point."""
     # as complex numbers, turning and scaling is one multiplication
     here = landmarks[:, 0].astype(float) + 1j * landmarks[:, 1]
     there = LANDMARKS[:, 0] + 1j * LANDMARKS[:, 1]
-    turn = np.vdot(here - here.mean(), there - there.mean()) / np.vdot(here - here.mean(), here - here.mean()).real
+    spread = np.vdot(here - here.mean(), here - here.mean()).real
+    if not (np.isfinite(spread) and spread > 0):
+        return None
+    turn = np.vdot(here - here.mean(), there - there.mean()) / spread
     move = there.mean() - turn * here.mean()
     matrix = np.array([[turn.real, -turn.imag, move.real], [turn.imag, turn.real, move.imag]])
     return cv2.warpAffine(image, matrix, (FACE_SIDE, FACE_SIDE), borderValue=0.0)
@@ -108,7 +112,9 @@ class Faces:
         faces = []
         for row in self.detect(image):
             landmarks = row[4:14].reshape(5, 2).astype(np.float32)
-            vector = self.measure(aligned_face(image, landmarks))
+            face = aligned_face(image, landmarks)
+            # one that cannot be aligned is told of as one that cannot be measured
+            vector = np.full(512, np.nan) if face is None else self.measure(face)
             faces.append((vector / np.linalg.norm(vector), float(row[2] * row[3])))
         return faces
 
@@ -319,16 +325,29 @@ def text_report(report):
     return "\n".join(lines)
 
 
+# What --help says before the options and after them.
+ABOUT = """Find the faces in master photos of one person and in candidate photos, and
+say for each candidate how probable it is that it shows the same person, the
+most probable first. The photos may be JPEG, PNG, WebP or BMP."""
+MORE = """examples:
+  facematch --master a.jpg --candidate b.jpg c.jpg
+  facematch --master a.jpg --master b.jpg --candidate photos/*.jpg --json
+
+The exit status is 0 when the comparison ran, also when no photo had a face
+(the report says so), and 2 for a wrong option or models that cannot be
+loaded. man facematch says more."""
+
+
 def command_line():
     """The parser of facematch's command line, its options the public surface."""
-    parser = argparse.ArgumentParser(prog="facematch", description=__doc__,
+    parser = argparse.ArgumentParser(prog="facematch", description=ABOUT, epilog=MORE,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--master", action="append", required=True, metavar="PHOTO",
-                        help="a photo of the person looked for; several are averaged into one template")
+                        help="a photo of the person looked for; given once for each, several are averaged")
     parser.add_argument("--candidate", nargs="+", required=True, metavar="PHOTO", help="the photos compared")
     parser.add_argument("--detection-confidence", type=float, default=0.7,
-                        help="how sure the detector must be for a face to count, above 0 and at most 1")
-    parser.add_argument("--models", help="the folder of the models and calibration.json")
+                        help="how sure the detector must be for a face to count, above 0 and at most 1 (0.7)")
+    parser.add_argument("--models", metavar="DIR", help="another directory of the models and calibration.json")
     parser.add_argument("--json", action="store_true", help="print the report as JSON")
     parser.add_argument("--version", action="version", version=f"facematch {VERSION}")
     return parser

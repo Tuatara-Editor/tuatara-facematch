@@ -1,7 +1,8 @@
-# Runs the engine's tests on every push to main and every pull request that
-# touches it, with the very Python and packages an AppImage is made of, on
-# both processors a release is built for. A change to the Lisp package alone
-# runs nothing here.
+# Tests and builds the engine on every push to main and every pull request that
+# touches it, as a release does, on both processors a release is built for, so
+# that a change that breaks one is seen before it is merged rather than when a
+# version is tagged. Nothing is kept. A change to the Lisp package alone runs
+# nothing here.
 name: Engine tests
 
 on:
@@ -10,10 +11,14 @@ on:
     paths:
       - 'engine/**'
       - '.github/workflows/engine-tests.yml'
+      - '.github/actions/engine-build/**'
+      - 'tools/tuatara-source.sh'
   pull_request:
     paths:
       - 'engine/**'
       - '.github/workflows/engine-tests.yml'
+      - '.github/actions/engine-build/**'
+      - 'tools/tuatara-source.sh'
 
 # Nothing here publishes anything; reading the checkout is all it needs.
 permissions:
@@ -28,13 +33,12 @@ jobs:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
-    defaults:
-      run:
-        working-directory: engine
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Test
-        run: ./build-appimage.sh --test
+      - uses: ./.github/actions/engine-build
+
+      - name: The sources of the LGPL libraries
+        run: engine/library-sources.sh

@@ -4,7 +4,7 @@
 ;;;;
 ;;;; A package, not part of the editor: loaded by (load-package "facematch")
 ;;;; in the init file. It drives the facematch engine, kept beside it in
-;;;; engine/ and released as one AppImage for each processor: AuraFace-v1
+;;;; engine/ and released as packages and AppImages: AuraFace-v1
 ;;;; and YuNet run by ONNX Runtime and OpenCV, its similarities made
 ;;;; probabilities by a curve fitted on LFW. The engine is never downloaded
 ;;;; from here: it is the file *facematch-program* names.
@@ -41,7 +41,7 @@
 
 (define-package-setting *facematch-program* "facematch"
   "The facematch engine to run.
-- a name: looked for on the PATH.
+- a name: looked for on the PATH, where the engine's own package puts it.
 - a path from / or ~: that program, anywhere, its AppImage too
   (\"~/Applications/facematch-x86_64.AppImage\")."
   :values string)

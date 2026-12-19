@@ -1,0 +1,133 @@
+'\" t
+.TH FACEMATCH 1 "" "facematch @VERSION@" "User Commands"
+.SH NAME
+facematch \- say how probable it is that photos show the same person
+.SH SYNOPSIS
+.B facematch
+.B \-\-master
+.I PHOTO
+.RB [ \-\-master
+.IR PHOTO ...]
+.B \-\-candidate
+.IR PHOTO ...
+.RB [ \-\-detection\-confidence
+.IR NUMBER ]
+.RB [ \-\-models
+.IR DIR ]
+.RB [ \-\-json ]
+.br
+.B facematch
+.B \-\-help
+|
+.B \-\-version
+.SH DESCRIPTION
+.B facematch
+finds the faces in one or more master photos of one person and in candidate
+photos, and lists the candidates with the most probable first.
+Each has the probability that it shows the same person, the words the Office
+of the Director of National Intelligence (ODNI) uses for it, and the
+similarity behind it.
+.PP
+A master's face is the largest in its photo; a candidate's is whichever of its
+faces is likeliest.
+Several masters are averaged into one template.
+A photo named twice is compared once.
+.PP
+The photos may be JPEG, PNG, WebP or BMP; any other kind is refused with a
+warning.
+They are only read, and nothing is fetched from or sent to the network.
+.SH OPTIONS
+.TP
+.BI \-\-master " PHOTO"
+A photo of the person looked for.
+Give it once for each photo.
+.TP
+.BI \-\-candidate " PHOTO" ...
+The photos compared with the masters.
+.TP
+.BI \-\-detection\-confidence " NUMBER"
+How sure the detector must be for a face to count, above 0 and at most 1.
+The default is 0.7; a higher number leaves out doubtful faces.
+.TP
+.BI \-\-models " DIR"
+Take the models and
+.I calibration.json
+from
+.I DIR
+in place of those installed with the program.
+.TP
+.B \-\-json
+Print the report as one JSON object.
+.TP
+.BR \-h ", " \-\-help
+Print a short help and stop.
+.TP
+.B \-\-version
+Print the version and stop.
+.SH THE PROBABILITY
+The words for a probability are those of Intelligence Community Directive 203:
+.PP
+.TS
+l l.
+95% and above	Almost certain
+80% to 95%	Very likely
+55% to 80%	Likely
+45% to 55%	Even chance
+20% to 45%	Unlikely
+5% to 20%	Very unlikely
+below 5%	Almost no chance
+.TE
+.PP
+A probability is never above 99% or below 1%.
+It starts from even odds: it says how the photos change a chance of 50%, and
+knows nothing else about the case.
+It counts how many faces the candidate photo has and how many masters there
+are, and is calibrated on Labeled Faces in the Wild, news photos that are
+mostly frontal and well lit.
+Photos met in practice vary more.
+.SH THE JSON REPORT
+.TP
+.B results
+The candidates in ranked order, each with
+.BR photo ,
+.BR faces ,
+.BR similarity ,
+.B probability
+(in percent) and
+.BR label .
+.TP
+.B masters
+The master photos named.
+.TP
+.BR agreement ", " agreement_probability
+With several masters: how alike the two least alike are, and how probable it
+is that they show one person.
+.TP
+.B errors
+What was left out or is doubtful, one sentence each.
+.TP
+.BR model ", " detector ", " calibration
+What the faces were compared and found with, and when the probabilities were
+calibrated.
+.SH EXIT STATUS
+.TP
+.B 0
+The comparison ran, also when no photo had a face; the report says so.
+.TP
+.B 2
+An option was wrong, or the models could not be loaded.
+.SH EXAMPLES
+Rank the photos of a directory against two photos of a person:
+.PP
+.RS
+.nf
+facematch \-\-master a.jpg \-\-master b.jpg \-\-candidate photos/*.jpg
+.fi
+.RE
+.SH REPORTING BUGS
+https://github.com/Tuatara-Editor/tuatara-facematch/issues
+.SH COPYRIGHT
+Copyright 2026 Michael A Jones.
+GPL-3.0-or-later.
+The models and libraries it carries keep their own licences, which are
+installed with it.

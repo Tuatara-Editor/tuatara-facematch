@@ -1,19 +1,35 @@
 # Changelog
 
-## Unreleased
+## 1.3.0
+
+facematch no longer lets ONNX Runtime report to Microsoft. The Linux builds
+of ONNX Runtime 1.31, which facematch 1.1.0 took up, do so unless they are
+stopped, and that was missed: facematch 1.1.0, 1.2.0 and 1.2.1, run from a
+terminal on a machine with internet, could send the system's name and
+version, the processor, the program's path and an identifier made for the
+machine, and kept them in `~/.cache/Microsoft/DeveloperTools/.onnxruntime/`,
+which can be deleted. The events looked at named no photo and no result. Run
+by Tuatara, facematch has no network and nothing was sent. A test now checks
+that nothing is recorded.
 
 facematch is kept with the Tuatara package it drives, in `engine/` of
 github.com/Tuatara-Editor/tuatara-facematch, and released from there. Earlier
 releases came from YardQuit/facematch.
 
 Each release has an AppImage for aarch64 beside the one for x86_64, of the
-same versions of everything in it.
+same versions of everything in it, and packages for Fedora and Ubuntu on both
+and for Arch on x86_64. A manual page is installed with them, and `--help` is
+shorter and has examples.
 
 InsightFace is no longer carried. facematch used two small parts of it, the
 fit of a face's landmarks to ArcFace's template and the call of the model,
 and has its own now, which agree with InsightFace's to within 0.0001 pixels
-and 0.0005 in similarity. With it go 44 of 51 Python packages, the compiler
-the build needed, and over 120 MB of the AppImage.
+and 0.0005 in similarity. With it go 44 of 51 Python packages and the compiler
+the build needed. Python comes without its debugging symbols, and the AppImage
+is 378 MB in place of 541.
+
+The licence of flatbuffers, which was missing, is carried, and the sources of
+the libraries under the LGPL are a file of the release.
 
 ## 1.2.1
 

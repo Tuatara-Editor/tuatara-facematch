@@ -22,35 +22,25 @@ there carry the names of InsightFace's research-only models.
 
 ## Getting it
 
-Each release has `facematch-x86_64.AppImage` and `facematch-aarch64.AppImage`,
-each one file with everything in it, and their `SHA256SUMS`. They run on Linux
-with glibc 2.39 or later on the processor they name, install nothing and never
-go on the internet.
-
-```sh
-release=https://github.com/Tuatara-Editor/tuatara-facematch/releases/latest/download
-curl -LO "$release/facematch-$(uname -m).AppImage"
-curl -LO "$release/SHA256SUMS"
-sha256sum -c --ignore-missing SHA256SUMS
-chmod +x facematch-*.AppImage
-mkdir -p ~/Applications && mv facematch-*.AppImage ~/Applications/
-```
-
-For Tuatara, name it in `~/.config/tuatara/init.lisp`; `M-x check-health`
-says whether it is found:
-
-```lisp
-(load-package "facematch" :source "https://github.com/Tuatara-Editor/tuatara-facematch"
-  :config
-  (setf *facematch-program* "~/Applications/facematch-x86_64.AppImage"))
-```
+Each [release](https://github.com/Tuatara-Editor/tuatara-facematch/releases) has, for
+x86_64 and aarch64, packages for Fedora and Ubuntu, an AppImage for other
+systems, and for x86_64 a package for Arch, with `SHA256SUMS` of them all. The
+package's [README](../README.md#installing-it-step-by-step) has the commands.
+The packages put `facematch` on the PATH, with a manual page (`man facematch`),
+and need only the C and C++ runtimes and zlib; the AppImage is one file that
+installs nothing and runs where glibc is 2.28 or later.
 
 Tuatara never downloads it: what runs is the file you checked.
+
+facematch never goes on the internet. ONNX Runtime, as Microsoft publishes it,
+tells Microsoft about the machine it runs on unless it is stopped; facematch
+stops it before it is loaded, and a test checks that nothing is recorded.
+Versions 1.1.0 to 1.2.1 did not (see `CHANGELOG.md`).
 
 ## Running it
 
 ```sh
-facematch-x86_64.AppImage --master a.jpg --master b.jpg \
+facematch --master a.jpg --master b.jpg \
     --candidate c.jpg d.jpg [--json]
 ```
 
@@ -107,9 +97,20 @@ ONNX Runtime, OpenCV, Pillow) into the container's Python, take `pip freeze
 --all` without pip, `pip download --no-deps` those versions and write each
 with its file's SHA-256, checked against the digest PyPI shows for that file.
 
-A release is made by pushing a version tag (`1.2.1`): the workflow runs the
-tests, builds the AppImage from that tag and runs it, on a machine of each
-processor, and publishes both with their `SHA256SUMS`.
+```sh
+packaging/distro-packages.sh --check
+```
+
+makes the packages of the same files in `build/packages/` at the top of the
+repository, installs each in a new container and runs it there. It needs a
+Tuatara source tree beside this repository, for the images Tuatara pins.
+`./library-sources.sh` gathers the sources of the LGPL libraries carried
+(FFmpeg in OpenCV, GCC's runtime libraries in OpenCV and numpy), which each
+release has as `facematch-library-sources.tar.zst`.
+
+A release is made by pushing a version tag (`1.3.0`): the workflow tests and
+builds it all from that tag, on a machine of each processor, and publishes it
+with its `SHA256SUMS`.
 
 ## Testing
 
@@ -124,8 +125,8 @@ same as the AppImage's. The second form also gives it the pinned `lfw.tgz`
 those tests are skipped. Besides that archive, the tests read only files
 they make themselves.
 
-The first run sets up the container as a build does, and every run needs the models in
-`build/cache/` and `calibration.json`. The workflows run the tests
+The first run sets up the container as a build does, and every run needs the
+models in `build/cache/` and `calibration.json`. The workflows run the tests
 without `lfw.tgz`, so those comparing faces from it are run only here.
 
 ## Calibrating
@@ -206,5 +207,7 @@ does the Brier score.
 
 ## Licence
 
-GPL-3.0-or-later; see `LICENSE`. The models keep their own licences, which
-the AppImage carries in `usr/share/facematch/licenses/`.
+GPL-3.0-or-later; see `LICENSE`. The models and libraries keep their own
+licences: the packages have them in `/usr/share/licenses/facematch/`, where
+`README` says where the libraries' are, and the AppImage in
+`usr/share/facematch/licenses/`.

@@ -1,0 +1,64 @@
+# Tests the engine, builds its AppImage for the runner's processor, makes the
+# Fedora, Ubuntu and Arch packages of it (Fedora and Ubuntu on aarch64), each
+# installed and run in a fresh container, and leaves them all in DIST. Used by
+# the release, which publishes them, and by the tests of a pull request, which
+# only check them, so both make them one way. The checkout is the caller's.
+#
+# Tuatara's pinned images are read from its own source tree, a sparse
+# checkout made here, never copied into this repository. The checkout is of
+# one commit (the tuatara-ref input's default), so the scripts that name the
+# images change only when this file does: move it to a newer commit of
+# Tuatara's main when Tuatara moves its images, by hand, in a change of its
+# own here (git ls-remote https://github.com/Tuatara-Editor/tuatara main).
+# Podman refuses to start (Tuatara's own_environment_p) when HOME or the XDG
+# directories are not the account's own, so nothing here sets them.
+name: Engine build
+description: Test the engine and make its AppImage and packages for this processor.
+inputs:
+  tuatara-ref:
+    description: The commit of Tuatara whose tools/containers.sh names the images.
+    # Tuatara's main on 2026-12-19
+    default: 4b6e6f406b60bc1b3160f65f7cd1252341c762de
+  dist:
+    description: Where the files are put, from the top of the workspace.
+    default: dist
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        repository: Tuatara-Editor/tuatara
+        ref: ${{ inputs.tuatara-ref }}
+        path: tuatara
+        sparse-checkout: |
+          tools/containers.sh
+          tools/inside.sh
+        sparse-checkout-cone-mode: false
+        persist-credentials: false
+
+    - name: Test
+      shell: bash
+      run: engine/build-appimage.sh --test
+
+    - name: Build
+      shell: bash
+      run: engine/build-appimage.sh
+
+    - name: The AppImage says its version
+      shell: bash
+      run: |
+        version=$(sed -n 's/^VERSION = "\(.*\)"$/\1/p' engine/facematch.py)
+        said=$("engine/build/facematch-$(uname -m).AppImage" --appimage-extract-and-run --version)
+        echo "$said"
+        [ "$said" = "facematch $version" ]
+
+    - name: The packages, each installed and run
+      shell: bash
+      env:
+        TUATARA_SOURCE: ${{ github.workspace }}/tuatara
+        DIST: ${{ inputs.dist }}
+      run: |
+        engine/packaging/distro-packages.sh --check --appimage "engine/build/facematch-$(uname -m).AppImage"
+        mkdir -p "$DIST"
+        cp "engine/build/facematch-$(uname -m).AppImage" build/packages/facematch[-_]* "$DIST/"
+        ls -l "$DIST"

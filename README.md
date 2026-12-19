@@ -10,8 +10,7 @@ the Director of National Intelligence (ODNI) uses for it.
 The photos are chosen in rimu, with its preview showing each: master photos
 marked `M`, candidates marked `>`. The comparison runs in the background, shut
 in Tuatara's sandbox, by the facematch engine: the AuraFace-v1 model run by ONNX
-Runtime, in one AppImage. One of the Tuatara project's packages, not part of the
-editor.
+Runtime. One of the Tuatara project's packages, not part of the editor.
 
 The manual says how to compare, what a probability means and where it should
 not be trusted, how the photos are kept safe, and lists every command and
@@ -25,36 +24,49 @@ setting.
 ## What it needs
 
 - Tuatara 0.90.52 or later.
-- The facematch engine, an AppImage (below). Its source is in
-  [engine/](engine/README.md), and this repository's
-  [releases](https://github.com/Tuatara-Editor/tuatara-facematch/releases) are
-  the engine's: `facematch-x86_64.AppImage`, `facematch-aarch64.AppImage` and
-  their `SHA256SUMS`.
-- On Arch and Omarchy, an AppImage needs FUSE 2 to run:
-  `sudo pacman -S fuse2`.
+- The facematch engine, 1.3.0 or later, from this repository's
+  [releases](https://github.com/Tuatara-Editor/tuatara-facematch/releases): a package
+  for Fedora (40 or later), Ubuntu (22.04 or later), Debian (12 or later) or
+  Arch, or an AppImage for other systems. Its source and
+  its own README are in [engine/](engine/README.md).
+- bubblewrap, which Tuatara shuts the engine in.
 
 The package never downloads the engine: what runs is the file you checked. The
 engine's README says how to build it yourself instead.
 
 ## Installing it, step by step
 
-1. **Get the engine.** Download the AppImage and its `SHA256SUMS`, check the one
-   against the other, and keep the AppImage where you like (`uname -m` names
-   this machine's processor, `x86_64` or `aarch64`):
+1. **Get the engine**, checked against the release's list of sums. On Fedora:
 
    ```sh
-   release=https://github.com/Tuatara-Editor/tuatara-facematch/releases/latest/download
-   curl -LO "$release/facematch-$(uname -m).AppImage"
-   curl -LO "$release/SHA256SUMS"
+   release=https://github.com/Tuatara-Editor/tuatara-facematch/releases/download/1.3.0
+   curl -LO $release/facematch-1.3.0-1.x86_64.rpm
+   curl -LO $release/SHA256SUMS
    sha256sum -c --ignore-missing SHA256SUMS
-   chmod +x facematch-*.AppImage
-   mkdir -p ~/Applications && mv facematch-*.AppImage ~/Applications/
+   sudo dnf install ./facematch-1.3.0-1.x86_64.rpm
    ```
+
+   | System | File | Command |
+   |---|---|---|
+   | Fedora | `facematch-1.3.0-1.x86_64.rpm` | `sudo dnf install ./FILE` |
+   | Fedora, aarch64 | `facematch-1.3.0-1.aarch64.rpm` | `sudo dnf install ./FILE` |
+   | Ubuntu, Debian | `facematch_1.3.0-1_amd64.deb` | `sudo apt install ./FILE` |
+   | Ubuntu, Debian, aarch64 | `facematch_1.3.0-1_arm64.deb` | `sudo apt install ./FILE` |
+   | Arch, Omarchy | `facematch-1.3.0-1-x86_64.pkg.tar.zst` | `sudo pacman -U FILE` |
+
+   Elsewhere, take `facematch-x86_64.AppImage` or `facematch-aarch64.AppImage`,
+   check it the same way, make it executable with `chmod +x` and keep it where
+   you like, such as `~/Applications/`.
 
 2. **Open your init file**: in Tuatara press `C-x C-f`, type
    `~/.config/tuatara/init.lisp` and press `RET`.
-3. **Add these lines** to it, the path being where you put the engine and its
-   name the one for your processor:
+3. **Add this line** to it:
+
+   ```lisp
+   (load-package "facematch" :source "https://github.com/Tuatara-Editor/tuatara-facematch")
+   ```
+
+   For an AppImage, say where it is:
 
    ```lisp
    (load-package "facematch" :source "https://github.com/Tuatara-Editor/tuatara-facematch"
@@ -78,14 +90,12 @@ git -C tuatara-facematch verify-commit HEAD
 
 The second command checks who signed the last commit.
 
-Copy the directory and the checked AppImage to the other machine, for instance
-to `~/tuatara-packages/tuatara-facematch` and `~/Applications/`, and name the
-directory in the init file:
+Copy the directory and the checked engine to the other machine, the directory
+for instance to `~/tuatara-packages/tuatara-facematch`. Install the engine
+there, and name the directory in the init file:
 
 ```lisp
-(load-package "facematch" :source "~/tuatara-packages/tuatara-facematch"
-  :config
-  (setf *facematch-program* "~/Applications/facematch-x86_64.AppImage"))
+(load-package "facematch" :source "~/tuatara-packages/tuatara-facematch")
 ```
 
 Carrying over the compiled files as well, so the other machine skips the
@@ -94,7 +104,7 @@ internet".
 
 ## Credits
 
-- InsightFace (MIT): the way a face is aligned, and the template it is fitted to.
+- InsightFace (MIT): how a face is aligned, and the template it is fitted to.
 - AuraFace-v1, by fal (Apache 2.0): the face recognition model.
 - YuNet, from OpenCV Zoo (MIT): the face detector.
 - Labeled Faces in the Wild, University of Massachusetts, Amherst: the
@@ -105,7 +115,7 @@ internet".
 ## Licence
 
 GPL-3.0-or-later; see `LICENSE` at the top of this repository. The models
-keep their own licences, carried in the AppImage.
+and the libraries the engine carries keep their own licences, installed with it.
 
 ## Working on it
 

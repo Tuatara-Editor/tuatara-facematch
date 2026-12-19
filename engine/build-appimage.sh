@@ -5,8 +5,8 @@
 # relocatable Python (python-build-standalone), ONNX Runtime, OpenCV and
 # Pillow with what they need, the models (YuNet from OpenCV Zoo, MIT;
 # AuraFace-v1's glintr100.onnx from fal, Apache 2.0) with their licences, and
-# calibration.json. Nothing is compiled. Built in an Ubuntu 24.04 podman container,
-# so that it runs where glibc is 2.39 or later.
+# calibration.json. Nothing is compiled. Built in an Ubuntu 24.04 podman
+# container; what it holds runs where glibc is 2.28 or later.
 #
 # Every download is pinned: the files by their SHA-256, the models by the
 # commit of the repository they come from as well, the Python packages by
@@ -48,14 +48,14 @@ image=docker.io/library/ubuntu:24.04@sha256:68ee22004a9109b44973313b02ff7b1de250
 # what differs from one processor to the other: the Python, the AppImage's runtime
 case "$processor" in
   x86_64)
-    python_sha256=1b38024924eb7f4cf0cab45d7b871d1f1991354190fccd2625ac7529a43786e2
+    python_sha256=4d3c16c59ed0802a3d1d34d8bce504b15ceeaff39d62dadecc6a9fa803412aed
     runtime_sha256=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d ;;
   aarch64)
-    python_sha256=dcc31ce7b9ddbbffac160da7fff0cc069054f43eca52382a7d0eebf94e985b88
+    python_sha256=90f48337bc3dd4ae6eda81e001e4c981236d403b6b5a07778bbdf94ee423dc00
     runtime_sha256=00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444 ;;
   *) echo "no facematch for the processor $processor: x86_64 or aarch64" >&2; exit 2 ;;
 esac
-python_url=https://github.com/astral-sh/python-build-standalone/releases/download/20261026/cpython-3.14.10+20261026-$processor-unknown-linux-gnu-install_only.tar.gz
+python_url=https://github.com/astral-sh/python-build-standalone/releases/download/20261026/cpython-3.14.10+20261026-$processor-unknown-linux-gnu-install_only_stripped.tar.gz
 runtime_url=https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-$processor
 # appimagetool runs on this machine, whichever processor it packs for
 tool="$(uname -m)"
@@ -63,6 +63,9 @@ case "$tool" in
   x86_64) appimagetool_sha256=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0 ;;
   aarch64) appimagetool_sha256=f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158 ;;
 esac
+# flatbuffers is under the Apache licence, and its Python package leaves the text out
+flatbuffers_licence_url=https://raw.githubusercontent.com/google/flatbuffers/v25.12.19/LICENSE
+flatbuffers_licence_sha256=cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
 appimagetool_url=https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-$tool.AppImage
 
 # "cache-ro": containers made before the cache was mounted read-only could write to it
@@ -97,6 +100,7 @@ fetch "$yunet_url" "$cache/models/face_detection_yunet_2023mar.onnx" "$yunet_sha
 fetch "$yunet_licence_url" "$cache/models/LICENSE-YuNet" "$yunet_licence_sha256"
 fetch "$auraface/glintr100.onnx" "$cache/models/glintr100.onnx" "$auraface_sha256"
 fetch "$auraface/LICENSE.md" "$cache/models/LICENSE-AuraFace.md" "$auraface_licence_sha256"
+fetch "$flatbuffers_licence_url" "$cache/models/LICENSE-flatbuffers" "$flatbuffers_licence_sha256"
 fetch "$appimagetool_url" "$cache/appimagetool-$tool.AppImage" "$appimagetool_sha256"
 fetch "$runtime_url" "$cache/runtime-$processor" "$runtime_sha256"
 chmod +x "$cache/appimagetool-$tool.AppImage"
@@ -125,7 +129,8 @@ podman exec "$container" bash -c '
     rm -rf /opt/AppDir/usr/python && mv /opt/python.part/python /opt/AppDir/usr/python
   fi
   py=/opt/AppDir/usr/python/bin/python3
-  export PIP_DISABLE_PIP_VERSION_CHECK=1 PYTHONDONTWRITEBYTECODE=1
+  # ONNX Runtime would report to Microsoft from here too
+  export ORT_DISABLE_TELEMETRY=1 PIP_DISABLE_PIP_VERSION_CHECK=1 PYTHONDONTWRITEBYTECODE=1
   if ! $py -c "import onnxruntime, cv2, PIL" 2>/dev/null; then
     $py -m pip install -q --no-cache-dir --no-deps --require-hashes --only-binary :all: -r /tmp/requirements.txt
   fi
@@ -138,7 +143,7 @@ fi
 
 # -E -s and not -I, which would also leave out the script's folder, where calibrate.py finds facematch.py
 run() {  # run the container's Python in /engine-run with the arguments given
-  podman exec -w /engine-run -e FACEMATCH_MODELS=/engine-run/models \
+  podman exec -w /engine-run -e ORT_DISABLE_TELEMETRY=1 -e FACEMATCH_MODELS=/engine-run/models \
     -e FACEMATCH_LFW="${lfw:-}" "$container" \
     /opt/AppDir/usr/python/bin/python3 -E -s -B "$@"
 }
@@ -165,6 +170,7 @@ if [ "$mode" = --test ]; then
   # copied in afresh, as the build does; the models linked from the cache beside calibration.json
   fresh
   podman cp "$here/tests" "$container:/engine-run/tests"
+  podman cp "$here/facematch.1.in" "$container:/engine-run/facematch.1.in"
   podman cp "$here/calibration.json" "$container:/engine-run/models/calibration.json"
   podman exec "$container" sh -c 'ln -s /cache/models/*.onnx /engine-run/models/'
   if [ -n "${FACEMATCH_LFW:-}" ]; then
@@ -179,14 +185,18 @@ podman exec "$container" rm -rf /engine-now
 podman exec "$container" mkdir /engine-now
 podman cp "$here/facematch.py" "$container:/engine-now/facematch.py"
 podman cp "$here/calibration.json" "$container:/engine-now/calibration.json"
+sed "s/@VERSION@/$(sed -n 's/^VERSION = "\(.*\)"$/\1/p' "$here/facematch.py")/" "$here/facematch.1.in" |
+  podman exec -i "$container" sh -c 'gzip -9n > /engine-now/facematch.1.gz'
 podman exec "$container" bash -c '
   set -e
   app=/opt/AppDir
-  mkdir -p $app/usr/share/facematch/models $app/usr/share/facematch/licenses
+  mkdir -p $app/usr/share/facematch/models $app/usr/share/facematch/licenses $app/usr/share/man/man1
+  cp /engine-now/facematch.1.gz $app/usr/share/man/man1/
   cp /engine-now/facematch.py $app/usr/share/facematch/
   cp /engine-now/calibration.json /cache/models/face_detection_yunet_2023mar.onnx /cache/models/glintr100.onnx \
     $app/usr/share/facematch/models/
-  cp /cache/models/LICENSE-YuNet /cache/models/LICENSE-AuraFace.md $app/usr/share/facematch/licenses/
+  cp /cache/models/LICENSE-YuNet /cache/models/LICENSE-AuraFace.md /cache/models/LICENSE-flatbuffers \
+    $app/usr/share/facematch/licenses/
   cat > $app/AppRun <<"EOF"
 #!/bin/sh
 here="$(dirname "$(readlink -f "$0")")"
@@ -196,7 +206,18 @@ EOF
   chmod +x $app/AppRun
   printf "[Desktop Entry]\nType=Application\nName=facematch\nExec=facematch\nIcon=facematch\nTerminal=true\n%s\n" \
     "Categories=Utility;" > $app/facematch.desktop
-  rm -rf /tmp/AppDir && cp -a $app /tmp/AppDir'
+  rm -rf /tmp/AppDir && cp -a $app /tmp/AppDir
+  # what facematch never uses: the installer, the windows of Tk, what C programs are compiled with
+  cd /tmp/AppDir/usr/python
+  rm -rf include share lib/pkgconfig lib/tcl* lib/tk* lib/itcl* lib/thread* lib/libtcl* lib/python3.14/config-* \
+    lib/python3.14/ensurepip lib/python3.14/idlelib lib/python3.14/tkinter lib/python3.14/turtledemo \
+    lib/python3.14/lib-dynload/_tkinter* lib/python3.14/site-packages/pip lib/python3.14/site-packages/pip-*
+  find bin ! -name "python3*" ! -type d -delete
+  rm -f bin/python3*-config
+  # compiled files that are used whatever the time on the source: a package may set it anew,
+  # and where the program is installed nobody may write fresh ones
+  find lib -name __pycache__ -prune -exec rm -rf {} +
+  bin/python3 -I -m compileall -q -j 0 --invalidation-mode unchecked-hash lib/python3.14'
 rm -rf "$build/AppDir"
 podman cp "$container:/tmp/AppDir" "$build/AppDir"
 # what comes out of the container is not trusted: a link in it pointing out of it

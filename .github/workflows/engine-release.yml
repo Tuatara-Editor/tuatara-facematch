@@ -1,5 +1,6 @@
-# Builds the engine's AppImages from a version tag, one for each processor, and
-# publishes them with their SHA256SUMS.
+# Builds the engine's AppImages and packages from a version tag, for each
+# processor, and publishes them with the sources of the LGPL libraries they
+# carry and a SHA256SUMS of it all.
 #
 # Only a tag is ever built: what is compared with should be a release, the
 # same file for everyone, its checksum published beside it. The tag must be
@@ -42,7 +43,7 @@ jobs:
           fi
 
   build:
-    name: AppImage (${{ matrix.processor }})
+    name: AppImage and packages (${{ matrix.processor }})
     needs: version
     strategy:
       matrix:
@@ -53,40 +54,44 @@ jobs:
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
-    env:
-      APPIMAGE: facematch-${{ matrix.processor }}.AppImage
-    defaults:
-      run:
-        working-directory: engine
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Test
-        run: ./build-appimage.sh --test
-
-      - name: Build
-        run: ./build-appimage.sh
-
-      - name: Run it
-        run: |
-          said=$("build/$APPIMAGE" --appimage-extract-and-run --version)
-          echo "$said"
-          [ "$said" = "facematch $GITHUB_REF_NAME" ]
+      - uses: ./.github/actions/engine-build
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: appimage-${{ matrix.processor }}
-          path: engine/build/${{ env.APPIMAGE }}
+          name: files-${{ matrix.processor }}
+          path: dist/
           if-no-files-found: error
           retention-days: 7
 
-  # Made as a draft, filled, then published, so that nobody meets a release
-  # with files missing.
+  sources:
+    name: Sources of the LGPL libraries
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - run: engine/library-sources.sh
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: files-sources
+          path: engine/build/facematch-library-sources.tar.zst
+          if-no-files-found: error
+          retention-days: 7
+
+  # gh uploads the files to a draft, publishes it when all are there, and deletes
+  # it when one fails, so that nobody meets a release with files missing.
   publish:
     name: Publish the release
-    needs: build
+    needs: [build, sources]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -94,16 +99,21 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: appimage-*
+          pattern: files-*
           merge-multiple: true
+          path: release
 
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
+        working-directory: release
         run: |
-          sha256sum facematch-x86_64.AppImage facematch-aarch64.AppImage > SHA256SUMS
+          # two AppImages, five packages, the sources: anything else is a fault
+          ls -l
+          [ "$(ls | wc -l)" -eq 8 ]
+          sha256sum -- * > ../SHA256SUMS
+          mv ../SHA256SUMS .
           cat SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" facematch-*.AppImage SHA256SUMS \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "facematch $GITHUB_REF_NAME" \
-            --notes "The AppImages and their SHA-256. What changed: engine/CHANGELOG.md."
-          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false
+          gh release create "$GITHUB_REF_NAME" ./* \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "facematch $GITHUB_REF_NAME" \
+            --notes "AppImages and packages, with their SHA-256. What changed: engine/CHANGELOG.md."

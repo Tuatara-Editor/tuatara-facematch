@@ -414,9 +414,42 @@ class TestAlignment(unittest.TestCase):
         matrix = self.matrix(facematch.LANDMARKS * [-1, 1])
         self.assertGreater(np.linalg.det(matrix[:, :2]), 0)
 
+    def test_no_fit_for_landmarks_on_one_point(self):
+        image = np.zeros((200, 200, 3), np.uint8)
+        self.assertIsNone(facematch.aligned_face(image, np.full((5, 2), 60, np.float32)))
+        self.assertIsNone(facematch.aligned_face(image, np.full((5, 2), np.nan, np.float32)))
+
+
+class TestManualPage(unittest.TestCase):
+    """The manual page and --help tell of the same options."""
+
+    def test_every_option_in_the_page(self):
+        page = os.path.join(os.path.dirname(os.path.abspath(facematch.__file__)), "facematch.1.in")
+        with open(page, encoding="utf-8") as f:
+            text = f.read().replace("\\-", "-")
+        options = text[text.index(".SH OPTIONS"):text.index(".SH THE PROBABILITY")]
+        for action in facematch.command_line()._actions:
+            for option in action.option_strings:
+                self.assertRegex(options, rf"(?m)^\.[A-Z]+ (.*[ ,])?{option}( |$)")
+
+    def test_default_confidence_in_the_page_and_the_help(self):
+        default = facematch.command_line().get_default("detection_confidence")
+        page = os.path.join(os.path.dirname(os.path.abspath(facematch.__file__)), "facematch.1.in")
+        with open(page, encoding="utf-8") as f:
+            self.assertIn(f"The default is {default};", f.read())
+        self.assertIn(f"({default})", facematch.command_line().format_help())
+
+    def test_words_of_each_probability(self):
+        page = os.path.join(os.path.dirname(os.path.abspath(facematch.__file__)), "facematch.1.in")
+        with open(page, encoding="utf-8") as f:
+            text = f.read()
+        for least, words in facematch.LABELS[:-1]:
+            self.assertRegex(text, rf"(?m)^{least}% (and above|to \d+%)\t{words}$")
+        self.assertRegex(text, rf"(?m)^below 5%\t{facematch.LABELS[-1][1]}$")
+
 
 class TestNothingExtraLoaded(unittest.TestCase):
-    """The engine loads what it uses and no more."""
+    """The engine loads nothing that speaks to the network."""
 
     def test_no_network_module_loaded(self):
         loaded = subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
@@ -451,6 +484,30 @@ class TestWithModels(unittest.TestCase):
         cv2.imwrite(blank, np.full((480, 640, 3), 128, np.uint8))
         report = self.run_json("--master", blank, "--candidate", blank)
         self.assertEqual(report["errors"][-1], "no master photo with a face: nothing compared")
+
+    def test_measures_as_insightface_does(self):
+        # a made-up picture whose three colours differ, and the first of the 512 numbers
+        # InsightFace 0.7.3 gives for it with this model, of unit length
+        y, x = np.mgrid[0:112, 0:112]
+        picture = np.stack([x * 2, y * 2, x + y], axis=-1).astype(np.uint8)
+        vector = facematch.Faces(MODELS, 0.7).measure(picture)
+        self.assertEqual(vector.shape, (512,))
+        np.testing.assert_allclose((vector / np.linalg.norm(vector))[:12],
+                                   [-0.0296, -0.0062, 0.0085, -0.0210, 0.0404, -0.0118,
+                                    -0.0149, 0.0169, 0.0381, -0.0663, 0.0197, -0.0563], atol=0.001)
+
+    def test_nothing_recorded_or_sent(self):
+        # ONNX Runtime's telemetry writes its identifier and its events to the
+        # home directory first; a setting of the caller's does not bring it back
+        blank = os.path.join(self.folder.name, "blank.png")
+        cv2.imwrite(blank, np.full((480, 640, 3), 128, np.uint8))
+        home = os.path.join(self.folder.name, "home")
+        os.mkdir(home)
+        env = {k: v for k, v in os.environ.items() if not k.startswith("XDG_")}
+        subprocess.run([sys.executable, "-I", facematch.__file__, "--master", blank, "--candidate", blank,
+                        "--models", MODELS], env={**env, "HOME": home, "ORT_DISABLE_TELEMETRY": "0"},
+                       capture_output=True, check=True)
+        self.assertEqual([names for _, _, names in os.walk(home) if names], [])
 
     def lfw_photo(self, name):
         """The LFW photo NAME, unpacked into the test's folder; its path."""
