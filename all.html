@@ -13,7 +13,7 @@
 <div class="site">
 <nav class="toc" id="contents" aria-label="Contents">
 <strong>facematch Manual</strong>
-<small>for Tuatara 0.90.52 and later</small>
+<small>for Tuatara 0.90.70 and later</small>
 <p class="tools"><a href="index.html">By chapter</a>
 <button type="button" class="theme" hidden>Dark</button></p>
 <input type="search" placeholder="Search the manual" aria-label="Search the manual">
@@ -22,7 +22,7 @@
 <main>
 <article>
 <h1>facematch Manual</h1>
-<p class="lead">for Tuatara 0.90.52 and later, every chapter on one page</p>
+<p class="lead">for Tuatara 0.90.70 and later, every chapter on one page</p>
 <p>This manual is written with modal editing on, first and foremost. Where a command also has a key that works with modal editing off, it is given as well, as the non-modal key.</p>
 <section class="chapter" id="01-what-facematch-is">
 <h1 id="01-what-facematch-is--what-facematch-is">What facematch is</h1>
@@ -44,8 +44,9 @@ Tuatara's sandbox (chapter 4).</p>
 <h2 id="01-what-facematch-is--checking-the-engine"><span class="num">1.1</span> Checking the engine</h2>
 <p>The package never downloads the engine; the README says how to fetch it, what
 it needs and how to load the package. To see whether the engine is found, run
-<kbd>M-x check-health</kbd>. It lists &quot;Faces ranked by probability&quot; with the engine's
-path, or says how to get the engine.</p>
+<kbd>M-x check-health</kbd>. Its section for the package names the engine with its
+path and version, or says how to get it. The engine is not updated with the
+package: when a newer one is out, you are told after <kbd>M-x package-update</kbd>.</p>
 <h2 id="01-what-facematch-is--what-this-manual-covers"><span class="num">1.2</span> What this manual covers</h2>
 <ul>
 <li>Chapter 2 is the use: marking photos, comparing, and reading the ranked
