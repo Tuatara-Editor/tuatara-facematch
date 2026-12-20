@@ -13,11 +13,11 @@
 <div class="site">
 <nav class="toc" id="contents" aria-label="Contents">
 <strong>facematch Manual</strong>
-<small>for Tuatara 0.90.70 and later</small>
+<small>for Tuatara 0.90.71 and later</small>
 <p class="tools"><a href="all.html">All on one page</a>
 <button type="button" class="theme" hidden>Dark</button></p>
 <input type="search" placeholder="Search the manual" aria-label="Search the manual">
-<ol class="chapters"><li id="nav-index"><a href="index.html">0 Contents</a></li><li id="nav-01-what-facematch-is"><a href="01-what-facematch-is.html">1 What facematch is</a><ol><li><a href="01-what-facematch-is.html#checking-the-engine">1.1 Checking the engine</a></li><li><a href="01-what-facematch-is.html#what-this-manual-covers">1.2 What this manual covers</a></li></ol></li><li id="nav-02-comparing-photos" class="here"><a class="here" href="02-comparing-photos.html">2 Comparing photos</a><ol><li><a href="02-comparing-photos.html#marking-the-masters-and-the-candidates">2.1 Marking the masters and the candidates</a></li><li><a href="02-comparing-photos.html#the-ranked-list">2.2 The ranked list</a></li><li><a href="02-comparing-photos.html#the-words">2.3 The words</a></li><li><a href="02-comparing-photos.html#ranking-in-the-list-you-are-in">2.4 Ranking in the list you are in</a></li><li><a href="02-comparing-photos.html#when-nothing-happens">2.5 When nothing happens</a></li></ol></li><li id="nav-03-what-the-probability-means"><a href="03-what-the-probability-means.html">3 What the probability means</a><ol><li><a href="03-what-the-probability-means.html#how-it-held-on-lfw">3.1 How it held on LFW</a></li><li><a href="03-what-the-probability-means.html#where-it-should-not-be-trusted">3.2 Where it should not be trusted</a></li></ol></li><li id="nav-04-safety-and-settings"><a href="04-safety-and-settings.html">4 Safety and settings</a><ol><li><a href="04-safety-and-settings.html#the-settings">4.1 The settings</a></li></ol></li><li id="nav-05-every-command-and-setting"><a href="05-every-command-and-setting.html">5 Every command and setting</a><ol><li><a href="05-every-command-and-setting.html#every-command">5.1 Every command</a></li><li><a href="05-every-command-and-setting.html#every-setting">5.2 Every setting</a></li></ol></li></ol>
+<ol class="chapters"><li id="nav-index"><a href="index.html">0 Contents</a></li><li id="nav-01-what-facematch-is"><a href="01-what-facematch-is.html">1 What facematch is</a><ol><li><a href="01-what-facematch-is.html#checking-the-engine">1.1 Checking the engine</a></li><li><a href="01-what-facematch-is.html#what-this-manual-covers">1.2 What this manual covers</a></li></ol></li><li id="nav-02-comparing-photos" class="here"><a class="here" href="02-comparing-photos.html">2 Comparing photos</a><ol><li><a href="02-comparing-photos.html#marking-the-masters-and-the-candidates">2.1 Marking the masters and the candidates</a></li><li><a href="02-comparing-photos.html#the-ranked-list">2.2 The ranked list</a></li><li><a href="02-comparing-photos.html#the-words">2.3 The words</a></li><li><a href="02-comparing-photos.html#ranking-in-the-list-you-are-in">2.4 Ranking in the list you are in</a></li><li><a href="02-comparing-photos.html#photos-on-another-machine">2.5 Photos on another machine</a></li><li><a href="02-comparing-photos.html#when-nothing-happens">2.6 When nothing happens</a></li></ol></li><li id="nav-03-what-the-probability-means"><a href="03-what-the-probability-means.html">3 What the probability means</a><ol><li><a href="03-what-the-probability-means.html#how-it-held-on-lfw">3.1 How it held on LFW</a></li><li><a href="03-what-the-probability-means.html#where-it-should-not-be-trusted">3.2 Where it should not be trusted</a></li></ol></li><li id="nav-04-safety-and-settings"><a href="04-safety-and-settings.html">4 Safety and settings</a><ol><li><a href="04-safety-and-settings.html#the-settings">4.1 The settings</a></li></ol></li><li id="nav-05-every-command-and-setting"><a href="05-every-command-and-setting.html">5 Every command and setting</a><ol><li><a href="05-every-command-and-setting.html#every-command">5.1 Every command</a></li><li><a href="05-every-command-and-setting.html#every-setting">5.2 Every setting</a></li></ol></li></ol>
 </nav>
 <main>
 <article>
@@ -30,10 +30,10 @@ with <kbd>C-x d</kbd>. The preview shows the photo under the cursor.</p>
 <ol>
 <li>Open the directory with the master photos in rimu. The master photos show
    the person you look for.</li>
-<li>Press <kbd>g m</kbd> on a photo to mark it as a master. This is Tuatara's own
-   command, <code>rimu-mark-master</code>. An <code>M</code> appears in the first column. Mark one
-   photo, or several of the same person. Several are averaged into one
-   template. Press <kbd>u</kbd> to take a mark away.</li>
+<li>Press <kbd>C-c *</kbd> or <kbd>g m</kbd> on a photo to mark it as a master. This is
+   Tuatara's own command, <code>rimu-mark-master</code>. An <code>M</code> appears in the first
+   column. Mark one photo, or several of the same person. Several are averaged
+   into one template. Press <kbd>u</kbd> to take a mark away.</li>
 <li>Open the directory of the candidates. It may be another directory. Press
    <kbd>m</kbd> on each candidate, as for any rimu operation. A candidate has <code>&gt;</code> in
    the first column.</li>
@@ -125,18 +125,34 @@ beside photos of another comparison.</p>
 <tbody>
 <tr><td>none</td><td><kbd>C-c f r</kbd></td><td><code>facematch-rank-here</code></td><td>Rank the candidates as M-x facematch-compare does, and show the ranking in this rimu list, beside the photos' names, the lines of the files that took no part taken out, as K takes them, the candidates' marks taken away (C-c f f shows the ranking in a list of its own).</td></tr>
 </tbody></table></div>
-<h2 id="when-nothing-happens"><span class="num">2.5</span> When nothing happens</h2>
+<h2 id="photos-on-another-machine"><span class="num">2.5</span> Photos on another machine</h2>
+<p>The masters, the candidates or both may be on another machine: mark them in a
+rimu list of a directory there, opened with <kbd>C-x C-f</kbd>
+<code>/ssh:HOST:/directory/</code>, and compare them with the same keys. The engine runs
+here. The photos are first read into copies here that only you can read, and
+nothing is installed or written on the other machine. A photo read before and
+unchanged there is not read again.</p>
+<p>In <code>*facematch*</code> each photo is named from the directory all of them are in. When
+some are here and some there, or on two machines, that is <code>/</code>, and a photo
+there is named <code>ssh:HOST:/path</code>. The preview shows the copy that was compared.
+Once the photo has changed there, or the copy is no longer kept, the preview
+says so; <kbd>RET</kbd> opens the photo as it is there now. A photo whose server
+does not answer stays in the list as one that could not be examined.</p>
+<p>At most 256 photos on other machines are compared at once; more are refused
+before any is read. So is a comparison with a photo that is gone, a symbolic
+link or a directory there, and the message names it.</p>
+<h2 id="when-nothing-happens"><span class="num">2.6</span> When nothing happens</h2>
 <p>The commands say why they did not start:</p>
 <ul>
 <li>not in a rimu list: candidates are marked in a rimu list and compared from
   it;</li>
-<li>no master photo is marked: <kbd>g m</kbd> marks one;</li>
+<li>no master photo is marked: <kbd>C-c *</kbd> marks one;</li>
 <li>no candidate is marked in this directory: <kbd>m</kbd> marks one;</li>
 <li>the engine is not found: the message says how to get it.</li>
 </ul>
 <p>When the engine ran but compared nothing, the message gives its reasons, one
-per photo. Only files are taken. A directory marked as a master or a candidate
-is left out.</p>
+per photo. Only files are taken. A directory here marked as a master or a
+candidate is left out.</p>
 <div class="node end"><span>Previous: <a href="01-what-facematch-is.html">What facematch is</a></span><span>Next: <a href="03-what-the-probability-means.html">What the probability means</a></span><span>Up: <a href="index.html">Contents</a></span></div>
 </article>
 </main>
