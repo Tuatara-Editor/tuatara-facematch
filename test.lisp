@@ -149,6 +149,78 @@ and turns as QUEUE-TEST-KEYS takes them, so that they come only after it."
                (true (tuatara.frontend.fake:fake-frame-showing f "Comparing 1 candidate with 1 master photo"))))
         (setf tuatara-user:*facematch-program* program)))))
 
+(define-test (facematch photos-on-another-machine)
+  ;; a master here and candidates there, named by where they are, the preview's copies kept; both there, ranked in
+  ;; the list of the directory there; one gone there named, and nothing compared
+  (if (null (sftp-server-program))
+      (skip "no sftp-server here" (true nil))
+      (with-stand-in-sftp (dir log)
+        (let* ((given (namestring (merge-pathnames "case/" dir)))
+               (here (namestring (merge-pathnames "mine/" dir)))
+               (far (concatenate 'string "/ssh:box:" given))
+               (program tuatara-user:*facematch-program*))
+          (unless (eq :ready (tuatara.io:sandbox-status))
+            (skip "no sandbox here"))
+          (dolist (path (list (concatenate 'string here "alice.jpg") (concatenate 'string given "alice.jpg")
+                              (concatenate 'string given "crowd.png") (concatenate 'string given "zed.jpg")
+                              (concatenate 'string given "notes.txt")))
+            (tuatara.io:ensure-directories path)
+            (tuatara.io:replace-file path "not really a picture"))
+          (flet ((listed (directory)
+                   ;; the directory's list shown, its files read
+                   (list :until (let ((asked nil))
+                                  (lambda ()
+                                    (unless asked
+                                      (setf asked t)
+                                      (tuatara.defaults::rimu-show-directory directory))
+                                    (and (search "alice.jpg" (tuatara.buffer:buffer-string
+                                                              (tuatara.defaults::current-buffer)))
+                                         (equal directory (tuatara.defaults::rimu-list-directory
+                                                           (tuatara.defaults::current-buffer))))))))
+                 (kill-lists ()
+                   (dolist (buffer (copy-list tuatara.buffer:*buffers*))
+                     (when (tuatara.defaults::rimu-list-p buffer) (tuatara.buffer:kill-buffer buffer)))))
+            (setf tuatara-user:*facematch-program* (facematch-stand-in dir (pathname given)))
+            (unwind-protect
+                 (progn
+                   (remote-session (listed here) "g f a l i c e RET g m"
+                                   (listed far) "C-n m C-n m C-c f f"
+                                   (given-list-read "*facematch*"))
+                   (let* ((list (tuatara.buffer:find-buffer "*facematch*"))
+                          (lines (and list (uiop:split-string (tuatara.buffer:buffer-string list)
+                                                              :separator '(#\Newline)))))
+                     (true list)
+                     (flet ((line (&rest parts)
+                              (position-if (lambda (line) (every (lambda (part) (search part line)) parts)) lines)))
+                       (let ((master (line "master " (concatenate 'string (subseq here 1) "alice.jpg")))
+                             (first (line "97.2%" (concatenate 'string (subseq far 1) "zed.jpg")))
+                             (second (line "3.1%" (concatenate 'string (subseq far 1) "crowd.png"))))
+                         (true (and master first second (< master first second)) "~{~a~%~}" lines))))
+                   (kill-lists)
+                   (remote-session (listed far) "C-c * m C-n m C-c f r"
+                                   (list :until (lambda ()
+                                                  (search "97.2%" (tuatara.buffer:buffer-string
+                                                                   (tuatara.defaults::current-buffer))))))
+                   (let ((shown (tuatara.buffer:buffer-string (remote-rimu-buffer))))
+                     (true (search "similarity 0.6100" shown) "~a" shown)
+                     (false (search "notes.txt" shown) "~a" shown))
+                   (false (tuatara.buffer:find-buffer "*facematch*"))
+                   (kill-lists)
+                   (let ((f (remote-session (listed far) "g m C-n C-n m"
+                                            (list :until (lambda ()
+                                                           (delete-file (concatenate 'string given "zed.jpg"))
+                                                           t))
+                                            "C-c f f"
+                                            (list :until (lambda ()
+                                                           (search "is not there"
+                                                                   (or (tuatara.command:editor-message
+                                                                        tuatara.command:*editor*)
+                                                                       "")))))))
+                     (true (tuatara.frontend.fake:fake-frame-showing f "zed.jpg is not there"))
+                     (false (tuatara.buffer:find-buffer "*facematch*"))))
+              (setf tuatara-user:*facematch-program* program)
+              (kill-lists)))))))
+
 (define-test (facematch arguments)
   ;; the engine's arguments: each master, the run's confidence, then the candidates
   (is equal '("--master" "/tmp/files/master-1.jpg" "--master" "/tmp/files/master-2.png" "--detection-confidence" "0.8000"

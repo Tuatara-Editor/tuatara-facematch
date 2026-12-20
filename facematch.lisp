@@ -1,6 +1,6 @@
 ;;;; facematch.lisp --- How probable it is that candidate photos show the person of master photos: facematch.
 ;;;; Copyright (C) 2026 Michael A Jones.  GPL-3.0-or-later; see LICENSE.
-;;;; Needs: Tuatara 0.90.70
+;;;; Needs: Tuatara 0.90.71
 ;;;;
 ;;;; A package, not part of the editor: loaded by (load-package "facematch")
 ;;;; in the init file. It drives the facematch engine, kept beside it in
@@ -9,7 +9,7 @@
 ;;;; probabilities by a curve fitted on LFW. The engine is never downloaded
 ;;;; from here: it is the file *facematch-program* names.
 ;;;;
-;;;; Photos are chosen in rimu, its preview showing each: M-x rimu-mark-master
+;;;; Photos are chosen in rimu, its preview showing each: C-c * (rimu-mark-master)
 ;;;; marks a master photo of the person looked for (in any list, since masters
 ;;;; often stand in a directory of their own), m marks candidates as for any
 ;;;; operation, and C-c f f (facematch-compare) compares every master photo marked
@@ -29,6 +29,9 @@
 ;;;; unpacked once, outside the sandbox (it is your own program), into the
 ;;;; editor's cache, and run from there read only: no run can change it for
 ;;;; the next.
+;;;;
+;;;; Photos on another machine (/ssh:HOST:/path) are read into copies here for
+;;;; you alone first; the engine stays here, and nothing is written there.
 
 (defpackage #:facematch
   (:use #:cl #:tuatara)
@@ -67,15 +70,18 @@
 ;;; A comparison, in the background
 
 (define-record (facematch-job (:include job)
-                              (:constructor make-facematch-job (buffer masters candidates confidence &optional here))
+                              (:constructor make-facematch-job (buffer masters candidates copies confidence here))
                               (:copier nil))
   "The photos CANDIDATES compared with the master photos MASTERS by the
-engine, with CONFIDENCE for this run or NIL, a job for BUFFER. HERE is true when
+engine, with CONFIDENCE for this run or NIL, a job for BUFFER. COPIES are the
+files here read for them, in step with MASTERS and then CANDIDATES: the photo
+itself, or the copy of one on another machine. HERE is true when
 the ranking is to show in BUFFER itself, the ranked list kept in the
 background. REPORT is what it said, read JSON. RANKING and GROUPS are its
 ranking as FACEMATCH-RANKING gives them. FAILURE is why there is no report."
   (masters nil :documentation "The master photos FACEMATCH-JOB compares the candidates with.")
   (candidates nil :documentation "The candidate photos FACEMATCH-JOB ranks by how well they match the masters.")
+  (copies nil :documentation "The files here FACEMATCH-JOB reads for its masters and then its candidates, in step.")
   (confidence nil
               :documentation "The confidence FACEMATCH-JOB was given for this run, or NIL to use the engine's own.")
   (here nil :documentation "True when the ranking of FACEMATCH-JOB is to show in its buffer itself.")
@@ -104,8 +110,11 @@ their copies as the sandbox shows them, with CONFIDENCE for the run."
 \(RUN-ON-COPIES-FOR-REPORT), and keeps its ranking, or why there is none."
   (multiple-value-bind (report names failure)
       (run-on-copies-for-report (package-program '*facematch-program*)
-                                (list (cons "master" (facematch-job-masters job))
-                                      (cons "candidate" (facematch-job-candidates job)))
+                                (let ((copies (facematch-job-copies job)))
+                                  ;; each photo told of by its own name, wherever it is
+                                  (flet ((named (photos) (loop for photo in photos collect (cons (pop copies) photo))))
+                                    (list (cons "master" (named (facematch-job-masters job)))
+                                          (cons "candidate" (named (facematch-job-candidates job))))))
                                 (lambda (masters candidates)
                                   (facematch-arguments masters candidates (facematch-job-confidence job)))
                                 :label "The engine" :seconds-setting '*facematch-seconds*
@@ -258,7 +267,8 @@ number that is not above 0 and at most 1."
   "Compare the master photos marked (\\<rimu-mode>\\[rimu-mark-master], in any rimu
 list) with the candidates marked (m) in the directory the current rimu list
 shows, in the background; with HERE the ranking is to show in this list, else
-in a list of its own."
+in a list of its own. Photos on another machine are read into copies here
+first (LOCAL-COPIES-LATER), kept until the comparison is over."
   (let ((buffer (current-buffer))
         (confidence-asked (prefix-argument)))
     (multiple-value-bind (masters candidates)
@@ -271,10 +281,15 @@ in a list of its own."
              (message "No candidate is marked in this directory: \\<rimu-mode>\\[list-mark-entry] marks one"))
             (t (package-program '*facematch-program*)
                (let ((confidence (facematch-confidence confidence-asked)))
-                 (start-job-thread (make-facematch-job buffer masters candidates confidence here) #'facematch-work
-                                   :name "tuatara facematch")
-                 (message "Comparing ~d candidate~:p with ~d master photo~:p..."
-                          (length candidates) (length masters))))))))
+                 (local-copies-later
+                  (append masters candidates)
+                  (lambda (copies left-out)
+                    (declare (ignore left-out))
+                    (message "Comparing ~d candidate~:p with ~d master photo~:p..."
+                             (length candidates) (length masters))
+                    (start-job-thread (make-facematch-job buffer masters candidates copies confidence here)
+                                      #'facematch-work :name "tuatara facematch"))
+                  :buffer buffer)))))))
 
 (define-command facematch-compare (:cursors :once)
   "Rank the candidate photos marked (m) in the directory this rimu list shows by
@@ -287,7 +302,9 @@ Likely, Even chance, Unlikely, Very unlikely, Almost no chance) and the
 similarity, and the preview shows each. With \\[universal-argument], asks for a
 detection confidence for this run (0.8, the strict one). The engine runs shut in
 the sandbox on copies of the photos, in the background; the photos are only
-read."
+read. Photos on another machine (/ssh:HOST:/path) are read into copies here for
+you alone first, 256 at most, and nothing is written there; the preview shows
+the copies read."
   (facematch-start nil))
 
 (define-command facematch-rank-here (:cursors :once)

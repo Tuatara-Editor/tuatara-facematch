@@ -12,10 +12,10 @@ with ~C-x d~. The preview shows the photo under the cursor.
 
 1. Open the directory with the master photos in rimu. The master photos show
    the person you look for.
-2. Press ~g m~ on a photo to mark it as a master. This is Tuatara's own
-   command, =rimu-mark-master=. An =M= appears in the first column. Mark one
-   photo, or several of the same person. Several are averaged into one
-   template. Press ~u~ to take a mark away.
+2. Press ~C-c *~ or ~g m~ on a photo to mark it as a master. This is
+   Tuatara's own command, =rimu-mark-master=. An =M= appears in the first
+   column. Mark one photo, or several of the same person. Several are averaged
+   into one template. Press ~u~ to take a mark away.
 3. Open the directory of the candidates. It may be another directory. Press
    ~m~ on each candidate, as for any rimu operation. A candidate has =>= in
    the first column.
@@ -110,16 +110,36 @@ beside photos of another comparison.
 
 #+table: commands facematch-rank-here
 
+** Photos on another machine
+
+The masters, the candidates or both may be on another machine: mark them in a
+rimu list of a directory there, opened with ~C-x C-f~
+=/ssh:HOST:/directory/=, and compare them with the same keys. The engine runs
+here. The photos are first read into copies here that only you can read, and
+nothing is installed or written on the other machine. A photo read before and
+unchanged there is not read again.
+
+In =*facematch*= each photo is named from the directory all of them are in. When
+some are here and some there, or on two machines, that is =/=, and a photo
+there is named =ssh:HOST:/path=. The preview shows the copy that was compared.
+Once the photo has changed there, or the copy is no longer kept, the preview
+says so; ~RET~ opens the photo as it is there now. A photo whose server
+does not answer stays in the list as one that could not be examined.
+
+At most 256 photos on other machines are compared at once; more are refused
+before any is read. So is a comparison with a photo that is gone, a symbolic
+link or a directory there, and the message names it.
+
 ** When nothing happens
 
 The commands say why they did not start:
 
 - not in a rimu list: candidates are marked in a rimu list and compared from
   it;
-- no master photo is marked: ~g m~ marks one;
+- no master photo is marked: ~C-c *~ marks one;
 - no candidate is marked in this directory: ~m~ marks one;
 - the engine is not found: the message says how to get it.
 
 When the engine ran but compared nothing, the message gives its reasons, one
-per photo. Only files are taken. A directory marked as a master or a candidate
-is left out.
+per photo. Only files are taken. A directory here marked as a master or a
+candidate is left out.

@@ -23,7 +23,7 @@ setting.
 
 ## What it needs
 
-- Tuatara 0.90.70 or later.
+- Tuatara 0.90.71 or later.
 - The facematch engine, 1.2.0 or later, from this repository's
   [releases](https://github.com/Tuatara-Editor/tuatara-facematch/releases): a package
   for Fedora (40 or later), Ubuntu (22.04 or later), Debian (12 or later) or
