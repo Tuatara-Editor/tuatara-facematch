@@ -36,6 +36,27 @@ A photo named twice is compared once.
 The photos may be JPEG, PNG, WebP or BMP; any other kind is refused with a
 warning.
 They are only read, and nothing is fetched from or sent to the network.
+A PNG, WebP or BMP takes three to seven bytes of memory a pixel while it is
+read, a WebP with transparency the most, so about 3 GB for a gigapixel PNG, the
+most that is read;
+a progressive JPEG takes three to six, and any other JPEG is made smaller as it
+is read.
+.PP
+A JPEG that ends early, as a file cut short does, or whose picture data stops
+and other data follows, as in a file carved from a disk, is compared as far as
+it goes with a warning; a PNG, WebP or BMP that is damaged or cut short is
+named with the reason it was not compared.
+.PP
+Faces down to about a 45th of the photo's longest side are found; smaller ones
+are found less and less often, and one missed is missed without a word.
+A face that cannot be measured is named in a warning, and a master photo whose
+largest face cannot be is not used.
+.PP
+In the report for a terminal, a character in a photo's name that the terminal
+would act on is written as its code, such as
+.BR \eu{1b} ,
+and a byte that is not UTF-8 as
+.BR \exe5 .
 .SH OPTIONS
 .TP
 .BI \-\-master " PHOTO"
@@ -110,6 +131,12 @@ What was left out or is doubtful, one sentence each.
 .BR model ", " detector ", " calibration
 What the faces were compared and found with, and when the probabilities were
 calibrated.
+They are left out when nothing was compared, as when no master photo has a
+face;
+.B results
+is then empty and
+.B errors
+says why.
 .SH EXIT STATUS
 .TP
 .B 0

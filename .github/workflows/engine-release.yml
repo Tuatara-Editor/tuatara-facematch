@@ -110,7 +110,10 @@ jobs:
         run: |
           # two AppImages, five packages, the sources: anything else is a fault
           ls -l
-          [ "$(ls | wc -l)" -eq 8 ]
+          if [ "$(ls | wc -l)" -ne 8 ]; then
+            echo "::error::There are $(ls | wc -l) files to release, not eight: nothing is published."
+            exit 1
+          fi
           sha256sum -- * > ../SHA256SUMS
           mv ../SHA256SUMS .
           cat SHA256SUMS

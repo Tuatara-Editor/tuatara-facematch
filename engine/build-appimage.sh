@@ -5,7 +5,9 @@
 # relocatable Python (python-build-standalone), ONNX Runtime, OpenCV and
 # Pillow with what they need, the models (YuNet from OpenCV Zoo, MIT;
 # AuraFace-v1's glintr100.onnx from fal, Apache 2.0) with their licences, and
-# calibration.json. Nothing is compiled. Built in an Ubuntu 24.04 podman
+# calibration.json. The AppImage runtime it begins with is a program of its own
+# with libraries linked in, whose licences it carries too (appimage-runtime.sh).
+# Nothing is compiled. Built in an Ubuntu 24.04 podman
 # container; what it holds runs where glibc is 2.28 or later.
 #
 # Every download is pinned: the files by their SHA-256, the models by the
@@ -38,6 +40,8 @@ case "$mode" in
   *) usage ;;
 esac
 here="$(cd "$(dirname "$0")" && pwd)"
+. "$here/download.sh"
+. "$here/appimage-runtime.sh"
 build="$here/build"
 cache="$build/cache"
 mkdir -p "$cache/models"
@@ -45,18 +49,12 @@ processor="${FACEMATCH_PROCESSOR:-$(uname -m)}"
 appimage="$build/facematch-$processor.AppImage"
 image=docker.io/library/ubuntu:24.04@sha256:68ee22004a9109b44973313b02ff7b1de250f1de0f5ecb628d73f579aaff33ac
 
-# what differs from one processor to the other: the Python, the AppImage's runtime
 case "$processor" in
-  x86_64)
-    python_sha256=4d3c16c59ed0802a3d1d34d8bce504b15ceeaff39d62dadecc6a9fa803412aed
-    runtime_sha256=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d ;;
-  aarch64)
-    python_sha256=90f48337bc3dd4ae6eda81e001e4c981236d403b6b5a07778bbdf94ee423dc00
-    runtime_sha256=00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444 ;;
+  x86_64) python_sha256=4d3c16c59ed0802a3d1d34d8bce504b15ceeaff39d62dadecc6a9fa803412aed ;;
+  aarch64) python_sha256=90f48337bc3dd4ae6eda81e001e4c981236d403b6b5a07778bbdf94ee423dc00 ;;
   *) echo "no facematch for the processor $processor: x86_64 or aarch64" >&2; exit 2 ;;
 esac
 python_url=https://github.com/astral-sh/python-build-standalone/releases/download/20261026/cpython-3.14.10+20261026-$processor-unknown-linux-gnu-install_only_stripped.tar.gz
-runtime_url=https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-$processor
 # appimagetool runs on this machine, whichever processor it packs for
 tool="$(uname -m)"
 case "$tool" in
@@ -81,31 +79,14 @@ auraface=https://huggingface.co/fal/AuraFace-v1/resolve/af6d057c9b0ec4071d4c49c8
 auraface_sha256=a7933ea5330113b01c9b60351d8f4c33003f145d8470ac5f0e52ee2effe25c60
 auraface_licence_sha256=609e2cb599f84aaa41d8ef29d8fdb04d164fab22e8d9292ca34a599d0f56a338
 
-verify() {  # stop unless the file $1 has the SHA-256 $2
-  echo "$2  $1" | sha256sum -c --status || { echo "$1 changed since it was checked: not used" >&2; exit 1; }
-}
-fetch() {  # download $1 to $2 unless it is there with SHA-256 $3; a download that differs is not kept
-  if ! echo "$3  $2" | sha256sum -c --status 2>/dev/null; then
-    curl -sSfL -o "$2.part" "$1"
-    if ! echo "$3  $2.part" | sha256sum -c --status; then
-      rm -f "$2.part"
-      echo "$1 is not the file expected: not used" >&2
-      exit 1
-    fi
-    mv "$2.part" "$2"
-  fi
-}
-fetch "$python_url" "$cache/python-$processor.tar.gz" "$python_sha256"
-fetch "$yunet_url" "$cache/models/face_detection_yunet_2023mar.onnx" "$yunet_sha256"
-fetch "$yunet_licence_url" "$cache/models/LICENSE-YuNet" "$yunet_licence_sha256"
-fetch "$auraface/glintr100.onnx" "$cache/models/glintr100.onnx" "$auraface_sha256"
-fetch "$auraface/LICENSE.md" "$cache/models/LICENSE-AuraFace.md" "$auraface_licence_sha256"
-fetch "$flatbuffers_licence_url" "$cache/models/LICENSE-flatbuffers" "$flatbuffers_licence_sha256"
-fetch "$appimagetool_url" "$cache/appimagetool-$tool.AppImage" "$appimagetool_sha256"
-fetch "$runtime_url" "$cache/runtime-$processor" "$runtime_sha256"
-chmod +x "$cache/appimagetool-$tool.AppImage"
+checked_download "$python_url" "$cache/python-$processor.tar.gz" "$python_sha256"
+checked_download "$yunet_url" "$cache/models/face_detection_yunet_2023mar.onnx" "$yunet_sha256"
+checked_download "$yunet_licence_url" "$cache/models/LICENSE-YuNet" "$yunet_licence_sha256"
+checked_download "$auraface/glintr100.onnx" "$cache/models/glintr100.onnx" "$auraface_sha256"
+checked_download "$auraface/LICENSE.md" "$cache/models/LICENSE-AuraFace.md" "$auraface_licence_sha256"
+checked_download "$flatbuffers_licence_url" "$cache/models/LICENSE-flatbuffers" "$flatbuffers_licence_sha256"
 
-# a container made before the project moved holds a cache folder that is gone: made again
+# a container made before the project moved holds a cache directory that is gone: made again
 if podman container exists "$container"; then
   mounted=$(podman inspect -f '{{range .Mounts}}{{if eq .Destination "/cache"}}{{.Source}}{{end}}{{end}}' "$container")
   [ "$(readlink -f "$mounted")" = "$(readlink -f "$cache")" ] || podman rm -f "$container" >/dev/null
@@ -141,7 +122,7 @@ if [ "$mode" = --env ]; then
   exit 0
 fi
 
-# -E -s and not -I, which would also leave out the script's folder, where calibrate.py finds facematch.py
+# -E -s and not -I, which would also leave out the script's directory, where calibrate.py finds facematch.py
 run() {  # run the container's Python in /engine-run with the arguments given
   podman exec -w /engine-run -e ORT_DISABLE_TELEMETRY=1 -e FACEMATCH_MODELS=/engine-run/models \
     -e FACEMATCH_LFW="${lfw:-}" "$container" \
@@ -171,6 +152,7 @@ if [ "$mode" = --test ]; then
   fresh
   podman cp "$here/tests" "$container:/engine-run/tests"
   podman cp "$here/facematch.1.in" "$container:/engine-run/facematch.1.in"
+  podman cp "$here/appimage-runtime.sh" "$container:/engine-run/appimage-runtime.sh"
   podman cp "$here/calibration.json" "$container:/engine-run/models/calibration.json"
   podman exec "$container" sh -c 'ln -s /cache/models/*.onnx /engine-run/models/'
   if [ -n "${FACEMATCH_LFW:-}" ]; then
@@ -190,6 +172,8 @@ sed "s/@VERSION@/$(sed -n 's/^VERSION = "\(.*\)"$/\1/p' "$here/facematch.py")/" 
 podman exec "$container" bash -c '
   set -e
   app=/opt/AppDir
+  # nothing an earlier build put there is packed again
+  rm -rf $app/usr/share/facematch $app/usr/share/man
   mkdir -p $app/usr/share/facematch/models $app/usr/share/facematch/licenses $app/usr/share/man/man1
   cp /engine-now/facematch.1.gz $app/usr/share/man/man1/
   cp /engine-now/facematch.py $app/usr/share/facematch/
@@ -230,9 +214,12 @@ while IFS= read -r -d '' link; do
   esac
 done < <(find "$appdir" -type l -print0)
 cp --remove-destination "$here/LICENSE" "$build/AppDir/usr/share/facematch/licenses/LICENSE-facematch"
+appimage_runtime_licences "$cache" "$build/AppDir/usr/share/facematch/licenses/appimage-runtime"
 cp --remove-destination "$here/facematch.png" "$build/AppDir/facematch.png"
-verify "$cache/appimagetool-$tool.AppImage" "$appimagetool_sha256"
-verify "$cache/runtime-$processor" "$runtime_sha256"
-ARCH=$processor "$cache/appimagetool-$tool.AppImage" --appimage-extract-and-run --no-appstream \
-  --runtime-file "$cache/runtime-$processor" "$build/AppDir" "$appimage" >/dev/null
+appimagetool="$cache/appimagetool-$tool.AppImage"
+checked_download "$appimagetool_url" "$appimagetool" "$appimagetool_sha256"
+chmod +x "$appimagetool"
+runtime="$(appimage_runtime "$cache" "$processor")"
+ARCH=$processor "$appimagetool" --appimage-extract-and-run --no-appstream \
+  --runtime-file "$runtime" "$build/AppDir" "$appimage" >/dev/null
 echo "$appimage"

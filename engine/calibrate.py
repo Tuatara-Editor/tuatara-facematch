@@ -7,11 +7,12 @@
 Runs facematch's own pipeline (YuNet, the alignment, AuraFace) over LFW's
 standard protocol, pairs.txt: ten folds of 300 pairs of one person and 300
 of two. For each fold a logistic curve P(same | similarity) is fitted on the
-other nine and scored on it (log loss, Brier score, accuracy at 50%), so the
-report says how well the probabilities hold on photos the curve never saw;
-then the curve fitted on all 6000 is written as calibration.json, with how
-the similarities of each kind of pair are spread (their quantiles). The
-pairs are half the same person, so the probabilities are at even odds.
+other nine and scored on it (log loss, Brier score, accuracy at 50%, and the
+share of one person's pairs in bands of probability), so the report says how
+well the probabilities hold on photos the curve never saw; then the curve
+fitted on all 6000 is written as calibration.json, with how the similarities
+of each kind of pair are spread (their quantiles). The pairs are half the
+same person, so the probabilities are at even odds.
 
 A template of several masters is more alike to the person than one photo,
 so curves for 2 to 5 masters are fitted the same way on LFW's people with
@@ -22,8 +23,8 @@ saw, the probability facematch gives the likeliest of several faces.
 
 LFW's archive and pairs.txt are checked against the SHA-256 sums in PINNED
 before anything is read, each read from the same open file it was checked
-on, and the archive is unpacked into a temporary folder that goes when the
-run ends.
+on, and the archive is unpacked into a temporary directory that goes when
+the run ends.
 
 Usage: calibrate.py --lfw lfw.tgz --pairs pairs.txt --models DIR --out calibration.json
 """
@@ -69,12 +70,13 @@ def check_pinned(f, name):
                  f"SHA-256 {found}, expected {PINNED[name]}")
 
 
-def unpack_photos(archive, folder):
-    """Unpack LFW's open ARCHIVE file into FOLDER and return the folder of its
-    photos, one folder a person. Only plain files and folders are taken."""
+def unpack_photos(archive, directory):
+    """Unpack LFW's open ARCHIVE file into DIRECTORY and return the directory of
+    its photos, one directory a person. An archive holding a name or a link
+    that leads out of DIRECTORY, or a device, is refused."""
     with tarfile.open(fileobj=archive, mode="r:gz") as tar:
-        tar.extractall(folder, filter="data")
-    return f"{folder}/lfw"
+        tar.extractall(directory, filter="data")
+    return f"{directory}/lfw"
 
 
 def read_pairs(f):
@@ -92,12 +94,17 @@ def read_pairs(f):
 
 
 def photo_path(lfw, person, number):
-    """The path of PERSON's photo NUMBER under the LFW folder LFW."""
+    """The path of PERSON's photo NUMBER under the LFW directory LFW."""
     return f"{lfw}/{person}/{person}_{number:04d}.jpg"
 
 
 class NoBestCurve(Exception):
     """The pairs given admit no best logistic curve."""
+
+
+def logistic(z):
+    """The probability whose odds have the natural logarithm Z."""
+    return 1 / (1 + np.exp(-z))
 
 
 def fit_logistic(x, y, steps=200):
@@ -112,7 +119,7 @@ def fit_logistic(x, y, steps=200):
     w = np.zeros(2)
     a = np.column_stack([x, np.ones_like(x)])
     for _ in range(steps):
-        p = 1 / (1 + np.exp(-a @ w))
+        p = logistic(a @ w)
         gradient = a.T @ (y - p)
         hessian = (a * (p * (1 - p))[:, None]).T @ a + 1e-9 * np.eye(2)
         step = np.linalg.solve(hessian, gradient)
@@ -136,35 +143,52 @@ def quantiles(values):
     return [round(float(q), 5) for q in np.quantile(values, np.linspace(0.0, 1.0, 201))]
 
 
+def losses(p, y):
+    """Log loss and Brier score of the probabilities P for the labels Y (0 or 1)."""
+    p = np.clip(p, 1e-12, 1 - 1e-12)
+    return float(-np.mean(y * np.log(p) + (1 - y) * np.log(1 - p))), float(np.mean((p - y) ** 2))
+
+
+def scores(p, y):
+    """Log loss, Brier score and accuracy at 50% of the probabilities P for Y."""
+    return (*losses(p, y), float(np.mean((p >= 0.5) == (y == 1))))
+
+
+def held_out(data):
+    """For each fold of DATA, a list of arrays of rows (similarity, same), the
+    rows (probability, same) the curve fitted on the other folds gives it; a
+    fold with every pair skipped is left out."""
+    found = []
+    for k, fold in enumerate(data):
+        if len(fold):
+            train = np.concatenate([d for i, d in enumerate(data) if i != k])
+            slope, intercept = fit_logistic(train[:, 0], train[:, 1])
+            found.append(np.column_stack([logistic(slope * fold[:, 0] + intercept), fold[:, 1]]))
+    return found
+
+
 def fit_folds(data):
     """The curve fitted on DATA, a list of folds, each an array of rows
-    (similarity, same): fitted on all but one fold and scored on that one,
-    each fold in turn, then fitted on all; a dict ready for JSON, with the
-    quantiles of the similarities of each kind of pair."""
-    held_out = []
-    for k in range(len(data)):
-        if not len(data[k]):
-            continue  # every pair of the fold skipped: nothing to score on
-        train = np.concatenate([d for i, d in enumerate(data) if i != k])
-        slope, intercept = fit_logistic(train[:, 0], train[:, 1])
-        held_out.append(scores(slope, intercept, data[k][:, 0], data[k][:, 1]))
+    (similarity, same): scored on each fold as HELD_OUT gives it, then fitted
+    on all; a dict ready for JSON, with the quantiles of the similarities of
+    each kind of pair."""
+    folds = [scores(*fold.T) for fold in held_out(data)]
     rows = np.concatenate(data)
     slope, intercept = fit_logistic(rows[:, 0], rows[:, 1])
-    loss, brier, accuracy = (np.mean([h[i] for h in held_out]) for i in range(3))
+    loss, brier, accuracy = np.mean(folds, axis=0)
     return {"slope": slope, "intercept": intercept, "pairs": int(len(rows)),
             "held_out": {"log_loss": round(float(loss), 4), "brier": round(float(brier), 4),
                          "accuracy": round(float(accuracy), 4),
-                         "accuracy_spread": round(float(np.std([h[2] for h in held_out])), 4)},
+                         "accuracy_spread": round(float(np.std([f[2] for f in folds])), 4)},
             "same": quantiles(rows[rows[:, 1] == 1, 0]), "different": quantiles(rows[rows[:, 1] == 0, 0])}
 
 
-def bands(entry, rows):
-    """How the probabilities of ENTRY's curve hold on ROWS (similarity, same):
-    the share of same-person pairs in bands of predicted probability."""
-    p = 1 / (1 + np.exp(-(entry["slope"] * rows[:, 0] + entry["intercept"])))
+def bands(rows):
+    """How probabilities hold, given as ROWS (probability, same): the share of
+    same-person pairs in bands of predicted probability."""
     found = []
     for low, high in [(0, .05), (.05, .2), (.2, .45), (.45, .55), (.55, .8), (.8, .95), (.95, 1.01)]:
-        inside = (p >= low) & (p < high)
+        inside = (rows[:, 0] >= low) & (rows[:, 0] < high)
         if inside.any():
             found.append({"predicted": [low, min(high, 1)], "pairs": int(inside.sum()),
                           "same_person": round(float(rows[inside, 1].mean()), 4)})
@@ -172,13 +196,13 @@ def bands(entry, rows):
 
 
 def people_of(photos):
-    """LFW's people under the folder PHOTOS: a dict of each name to the
+    """LFW's people under the directory PHOTOS: a dict of each name to the
     numbers of their photos, in order."""
     people = {}
     for name in sorted(os.listdir(photos)):
-        folder = os.path.join(photos, name)
-        if os.path.isdir(folder):
-            people[name] = sorted(int(f[len(name) + 1:-4]) for f in os.listdir(folder)
+        directory = os.path.join(photos, name)
+        if os.path.isdir(directory):
+            people[name] = sorted(int(f[len(name) + 1:-4]) for f in os.listdir(directory)
                                   if f.startswith(name + "_") and f.endswith(".jpg"))
     return people
 
@@ -207,14 +231,6 @@ def trials(people, masters, rng):
     return found
 
 
-def scores(slope, intercept, x, y):
-    """Log loss, Brier score and accuracy at 50% of the curve on X, Y."""
-    p = np.clip(1 / (1 + np.exp(-(slope * x + intercept))), 1e-12, 1 - 1e-12)
-    return (float(-np.mean(y * np.log(p) + (1 - y) * np.log(1 - p))),
-            float(np.mean((p - y) ** 2)),
-            float(np.mean((p >= 0.5) == (y == 1))))
-
-
 def main():
     """Check LFW's archive and pairs.txt named on the command line, fit the
     curve on the pairs, report how it held on each fold, and write it as
@@ -223,32 +239,32 @@ def main():
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--lfw", required=True, help="LFW's archive of photos, lfw.tgz")
     parser.add_argument("--pairs", required=True, help="LFW's pairs.txt")
-    parser.add_argument("--models", required=True, help="the folder of the engine's models")
+    parser.add_argument("--models", required=True, help="the directory of the engine's models")
     parser.add_argument("--out", required=True, help="where the fitted curve is written, calibration.json")
     args = parser.parse_args()
     with open(args.lfw, "rb") as lfw, open(args.pairs, "rb") as pairs:
         check_pinned(lfw, "lfw.tgz")
         check_pinned(pairs, "pairs.txt")
         folds = read_pairs(io.TextIOWrapper(pairs, encoding="utf-8"))
-        with tempfile.TemporaryDirectory(prefix="calibrate-") as folder:
+        with tempfile.TemporaryDirectory(prefix="calibrate-") as directory:
             try:
-                return calibrate(unpack_photos(lfw, folder), folds, args.models, args.out)
+                return calibrate(unpack_photos(lfw, directory), folds, args.models, args.out)
             except NoBestCurve as e:
                 sys.exit(f"calibrate.py: {e}")
 
 
 def calibrate(photos, folds, models, out):
-    """Fit the curve on LFW's FOLDS of pairs over the folder PHOTOS with the
-    engine's MODELS, report how it held on each fold, and write it to OUT."""
+    """Fit the curve on LFW's FOLDS of pairs over the directory PHOTOS with
+    the engine's MODELS, report how it held on each fold, and write it to OUT."""
     faces = facematch.Faces(models, 0.7)
     cache = {}
 
     def embedding(photo):
         """The main face's embedding in PHOTO, as the engine takes a master's,
-        or None when none is found."""
+        or None when there is no face or the largest could not be measured."""
         if photo not in cache:
-            found = faces.embeddings(photo_path(photos, *photo))
-            cache[photo] = facematch.main_face(found) if found else None
+            found, _ = faces.embeddings(photo_path(photos, *photo))
+            cache[photo] = facematch.master_face(found) if found else None
         return cache[photo]
 
     def template(photos_of):
@@ -274,7 +290,7 @@ def calibrate(photos, folds, models, out):
               "source": f"LFW, {single['pairs']} labelled pairs at even odds, {date.today().isoformat()}",
               "pairs": single["pairs"], "skipped": skipped, "held_out": single["held_out"],
               "similarity_at_even_chance": even,
-              "bands": bands(single, np.concatenate(data)), "same": single["same"], "different": single["different"],
+              "bands": bands(np.concatenate(held_out(data))), "same": single["same"], "different": single["different"],
               "templates": [], "crowds": []}
 
     people = people_of(photos)
@@ -334,18 +350,15 @@ def crowds(masters, made, folded, people, embedding, rng, single):
                 best = max(found)
                 for way, curve, faces in (("as_in_1_1_0", old, 1), ("as_one_face", entry, 1),
                                           ("counting_faces", entry, len(found))):
-                    p = facematch.probability(best, curve, faces=faces)
-                    p = min(max(p, 1e-12), 1 - 1e-12)
-                    totals[(n, way)].append((p, 1.0 if present else 0.0))
+                    totals[(n, way)].append((facematch.probability(best, curve, faces=faces), 1.0 if present else 0.0))
     found = []
     for n in CROWD_SIZES:
         entry = {"masters": masters, "faces": n, "trials": len(totals[(n, "counting_faces")])}
         if not entry["trials"]:
             continue
         for way in ways:
-            p, y = np.array(totals[(n, way)]).T
-            entry[way] = {"log_loss": round(float(-np.mean(y * np.log(p) + (1 - y) * np.log(1 - p))), 4),
-                          "brier": round(float(np.mean((p - y) ** 2)), 4)}
+            loss, brier = losses(*np.array(totals[(n, way)]).T)
+            entry[way] = {"log_loss": round(loss, 4), "brier": round(brier, 4)}
         found.append(entry)
     return found
 

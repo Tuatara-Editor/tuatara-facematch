@@ -1,5 +1,64 @@
 # Changelog
 
+## 1.3.2
+
+More faces are found. A limit of 50 was taken for the number of faces, but
+the detector applies it to its first boxes, several for each face, so a photo
+of more than about 20 faces lost some without a word: of 80 drawn faces, 37
+were found, now 80. And a photo was looked at at 640 pixels, then 1280, then
+320 only until one of them found a face, so one face near the camera hid the
+small ones far off: of 40 drawn faces of 90 pixels beside one of 900 in a photo
+4000 pixels wide, 1.3.1 found the large one alone. Every size is looked at now
+and a face found at more than one is taken once. Faces down to about a 45th of
+the photo's longest side are found; smaller ones can still be missed. A person
+in such a photo could be missed, and the probability counted too few faces.
+**Compare again photos of crowds, or with people far off, that were ranked
+with an earlier version.** A photo with a face takes about twice as long to
+look through: 165 ms where 1.3.1 took 80, for one drawn face in 12 megapixels. A
+photo with none takes as long as before.
+
+A face that cannot be measured is said in the report, and a master photo whose
+largest face cannot be is not used: before, the next largest, perhaps a
+bystander's, was taken for the person looked for.
+
+A JPEG cut short is compared as far as it goes, as 1.3.1 did, now with a
+warning that part of the picture may be missing, and so is one whose picture
+data stops and other data follows, as in a file carved from a disk at a fixed
+length. A PNG, WebP or BMP that is damaged or cut short is named as one, where
+it was "not a photo facematch reads".
+
+Close-ups are found at every size. A photo whose longest side is 321 to 1280
+pixels was never looked at at 320 pixels, where a face that fills the photo is
+found; from 1281 pixels it was.
+
+A photo whose name is not UTF-8 is read. Before, it crashed the program and no
+candidate was ranked.
+
+In the report for a terminal, and when an argument is refused, a photo's name
+can no longer send the terminal escape sequences or begin a line of its own:
+such characters are written as their codes.
+
+Only the decoders of the kinds of photo read are offered a file. A file of
+another kind is "not a photo facematch reads (JPEG, PNG, WebP or BMP)",
+without the name of its kind.
+
+A `calibration.json` without its curve, or with a template or a spread that
+cannot be used, is refused when it is loaded, with status 2. The names of
+options must be given whole: `--cand` was taken for `--candidate`.
+
+The AppImage carries the licences of the runtime it begins with, which has
+libfuse (LGPL) linked into it, and the release's library sources have the
+source of that runtime and all its parts. Both were missing.
+
+`calibrate.py` counts its bands of probability on the folds the curve never
+saw; the README has them. Those in `calibration.json` were counted on the
+pairs the curve was fitted on. A photo whose largest face cannot be measured
+is left out of a calibration and no longer spoils it. The curves are unchanged.
+
+On LFW's 13,233 photos the same pixels are decoded and the same faces are
+found at the same places, with the same scores, as by 1.3.1, so the
+calibration and its probabilities are unchanged.
+
 ## 1.3.1
 
 `--candidate` given more than once compares every photo named. Earlier
@@ -63,8 +122,8 @@ and facematch given an older one behaves as before. The curve for one face
 is now engine 1.1.0's own, 0.0004 less steep.
 
 `calibrate.py` pins LFW: it takes the archive `lfw.tgz` in place of an
-unpacked folder, checks it and `pairs.txt` against SHA-256 sums before
-reading anything, and unpacks the photos into a temporary folder. LFW's
+unpacked directory, checks it and `pairs.txt` against SHA-256 sums before
+reading anything, and unpacks the photos into a temporary directory. LFW's
 site is gone; the README names the figshare copies.
 
 Both engines were calibrated again on the pinned files. 1.0.0 gives the
@@ -97,7 +156,7 @@ out a fold whose pairs were all skipped instead of crashing, and stops when
 the similarities separate the pairs completely.
 
 `build-appimage.sh` makes its container again when the one it finds was
-made for the project in another folder, which could no longer start, or
+made for the project in another directory, which could no longer start, or
 for another Python or image; it mounts the download cache read-only, does
 not keep a container whose setup failed, refuses an unknown option, and
 has a `--calibrate` mode. The README's calibration steps did not work as

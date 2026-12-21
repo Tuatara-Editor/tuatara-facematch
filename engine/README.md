@@ -30,7 +30,9 @@ The packages put `facematch` on the PATH, with a manual page (`man facematch`),
 and need only the C and C++ runtimes and zlib; the AppImage is one file that
 installs nothing and runs where glibc is 2.28 or later.
 
-Tuatara never downloads it: what runs is the file you checked.
+Tuatara fetches the AppImage only when you answer yes to its question, and
+keeps it only when its SHA-256 is the one written in the package; one you
+installed yourself is used first and never replaced.
 
 facematch never goes on the internet. ONNX Runtime, as Microsoft publishes it,
 tells Microsoft about the machine it runs on unless it is stopped; facematch
@@ -53,7 +55,27 @@ and how alike they are is printed first. A photo named twice is compared
 once.
 
 The photos may be JPEG, PNG, WebP or BMP; any other kind is refused with a
-warning, as each decoder is code that an untrusted file reaches.
+warning, as each decoder is code that an untrusted file reaches. A photo over
+a gigapixel is refused too. A large JPEG is made smaller as it is decoded; the
+other kinds are decoded whole, which takes three to seven bytes of memory a
+pixel, a WebP with transparency the most, so a gigapixel PNG takes about 3 GB
+however small its file is, and a progressive JPEG takes three to six bytes a
+pixel.
+
+A JPEG that ends early, as a file cut short does, or whose picture data stops
+and other data follows, as in a file carved from a disk at a fixed length, is
+compared as far as it goes, the rest of the picture grey, with a warning that
+part of it may be missing. Of 1018 LFW photos cut at random and followed by
+random bytes, zeros, another photo or text, 1016 were told; of 13,233 whole
+LFW photos and JPEGs of other makes, none. Other damage inside a JPEG is
+decoded as well as the decoder can, and only the decoder's own messages on
+standard error tell of it.
+A PNG, WebP or BMP that is damaged or cut short is not compared, and the
+warning says so.
+
+Photos' names are printed with whatever a terminal would act on written as its
+code: `\u{1b}` for an escape, `\n` for a line end, `\xe5` for a byte that is not
+UTF-8. The JSON report has them as JSON writes them.
 
 The probability counts how many faces a candidate photo has and how many
 masters made the template. The best of many strangers is more often a close
@@ -62,14 +84,23 @@ match than one stranger, so the same similarity is less probable in a crowd:
 template of several masters is more alike to the person than one photo, so
 it has curves of its own (see Calibrating).
 
-YuNet finds faces of moderate size, so a large photo (a camera's, a close-up
-profile picture) is looked at made smaller, its longest side 640 pixels (then
-1280 or 320 if that finds none); each face is then aligned and compared on the
-photo itself, at full detail. LFW's photos are smaller than that, so the
-calibration is untouched by it.
+YuNet finds faces of moderate size, so a photo is looked at with its longest
+side made 640 pixels, 1280 (small faces far off) and 320 (a face that fills
+the photo), and a face found at more than one of them is taken once. A photo
+is never made larger: one of 1000 pixels is looked at at 640, 1000 and 320.
+Each face is then aligned and compared on the photo itself, at full detail.
+LFW's photos are 250 pixels and looked at once, so the calibration is
+untouched by it. Every face found is compared, however many there are.
+
+Faces down to about a 45th of the photo's longest side are found (90 pixels in a
+photo 4000 wide); smaller ones are found less and less often, as measured about
+two in three of a 65th and from none to two in five of a 90th, and one missed is
+missed without a word. A face that cannot be measured is said in the report;
+when it is a master photo's largest, that photo is not used, as another face in
+it would be taken for the person looked for.
 
 `--detection-confidence` (0.7 unless given) is how sure the detector must be
-for a face to count; `--models` names another folder of the models and
+for a face to count; `--models` names another directory of the models and
 `calibration.json`; `--version` says which facematch it is.
 
 ## Building it
@@ -82,7 +113,9 @@ makes `build/facematch-x86_64.AppImage` (or `-aarch64`, on a machine of that
 processor) in an Ubuntu 24.04 podman container:
 a relocatable Python (python-build-standalone 3.14), numpy 2.5, ONNX Runtime
 1.31, OpenCV 4.14 and Pillow 13.0, the two models with their licences,
-`facematch.py` and `calibration.json`. Nothing is compiled.
+`facematch.py` and `calibration.json`. Nothing is compiled. The program the
+AppImage begins with, the AppImage project's runtime, has libraries linked into
+it, libfuse (LGPL) among them; their licences go in too.
 Every download is pinned: files by their SHA-256, the models by the commit of
 their repository too, and the Python packages by the hashes in
 `requirements.txt`. Downloads are kept in `build/cache/`.
@@ -105,10 +138,11 @@ makes the packages of the same files in `build/packages/` at the top of the
 repository, installs each in a new container and runs it there. It needs a
 Tuatara source tree beside this repository, for the images Tuatara pins.
 `./library-sources.sh` gathers the sources of the LGPL libraries carried
-(FFmpeg in OpenCV, GCC's runtime libraries in OpenCV and numpy), which each
-release has as `facematch-library-sources.tar.zst`.
+(FFmpeg in OpenCV, GCC's runtime libraries in OpenCV and numpy, libfuse in the
+AppImage's runtime, with all that runtime is made of), which each release has
+as `facematch-library-sources.tar.zst`.
 
-A release is made by pushing a version tag (`1.3.1`): the workflow tests and
+A release is made by pushing a version tag (`1.3.2`): the workflow tests and
 builds it all from that tag, on a machine of each processor, and publishes it
 with its `SHA256SUMS`.
 
@@ -135,7 +169,7 @@ A similarity is not a probability. `calibrate.py` runs the same pipeline over
 LFW's standard protocol (`pairs.txt`: ten folds of 300 same-person and 300
 different-person pairs), fits a logistic curve P(same | similarity) on nine
 folds and scores it on the tenth, ten times, then writes the curve fitted on
-all pairs to `calibration.json` with the held-out scores, how the
+all pairs to `calibration.json` with the held-out scores, how the held-out
 probabilities hold in bands, and how the similarities of each kind of pair
 are spread (201 quantiles).
 
@@ -170,7 +204,7 @@ LFW's own site is gone; scikit-learn keeps copies on figshare
 (`https://ndownloader.figshare.com/files/5976018` for `lfw.tgz`,
 `.../5976006` for `pairs.txt`). `calibrate.py` checks both against the
 SHA-256 sums it pins and stops on any other file; the archive is unpacked
-into a temporary folder for the run. The pinned files have the MD5 sums
+into a temporary directory for the run. The pinned files have the MD5 sums
 torchvision recorded from the original site.
 
 The pairs are half the same person, so the probabilities are at **even prior
@@ -178,13 +212,12 @@ odds**: they say how the photos change the odds, starting from 50%. LFW is
 news photography, mostly frontal and well lit; photos met in practice vary
 more.
 
-The calibration of 2026-10-11 on LFW: 98.8% of pairs right at 50% on folds
-the curve never saw (±0.3%), Brier score 0.010; see `calibration.json` for the
-bands. Engine 1.1.0 keeps that curve: on the same photos its similarities are
-within 0.0005 of 1.0.0's (see `CHANGELOG.md`). Run again on 2026-11-12 with
-the pinned LFW files, 1.0.0 gives the curve and scores above to the last
-digit, and 1.1.0 the same held-out scores and bands with a slope 0.0004
-lower.
+The calibration of 2026-10-11 on LFW: 98.8% of pairs right at 50% on folds the
+curve never saw (±0.3%), Brier score 0.010. Engine 1.1.0 keeps that curve: on
+the same photos its similarities are within 0.0005 of 1.0.0's (see
+`CHANGELOG.md`). Run again on 2026-11-12 with the pinned LFW files, 1.0.0 gives
+the curve and scores above to the last digit, and 1.1.0 the same held-out
+scores and bands with a slope 0.0004 lower.
 
 The calibration of 2026-11-29 takes engine 1.1.0's curve for one face and
 adds the rest. Templates of 2 to 5 masters are 99.5% to 99.7% right at 50%
@@ -205,9 +238,26 @@ and counting the faces as well. Held-out log loss:
 Each step does better for every crowd and template size checked, and so
 does the Brier score.
 
+The `bands` of the `calibration.json` shipped were counted on the pairs its
+curve was fitted on, not on held-out ones, and flatter it a little.
+`calibrate.py` counts them on the held-out folds since 2026-12-20, when a run
+with the pinned files gave the same held-out scores, curves within 0.002 of
+the slopes shipped, and these bands, the figures to rely on:
+
+| Probability given | Pairs | One person |
+|---|---|---|
+| 0% to 5% | 2781 | 0.9% |
+| 5% to 20% | 202 | 8.4% |
+| 20% to 45% | 51 | 21.6% |
+| 45% to 55% | 13 | 38.5% |
+| 55% to 80% | 24 | 70.8% |
+| 80% to 95% | 54 | 96.3% |
+| 95% to 100% | 2875 | 99.97% |
+
 ## Licence
 
 GPL-3.0-or-later; see `LICENSE`. The models and libraries keep their own
 licences: the packages have them in `/usr/share/licenses/facematch/`, where
 `README` says where the libraries' are, and the AppImage in
-`usr/share/facematch/licenses/`.
+`usr/share/facematch/licenses/`, those of its runtime in `appimage-runtime/`
+there.

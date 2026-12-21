@@ -84,7 +84,8 @@ unpacked="$out/squashfs-root/usr"
 mv "$unpacked/python" "$stage/usr/lib/facematch/python"
 mv "$unpacked/share/facematch/licenses" "$stage/usr/share/licenses/facematch"
 mv "$unpacked/share/facematch" "$unpacked/share/man" "$stage/usr/share/"
-rm -rf "$out/squashfs-root"
+# the AppImage's runtime is not in a package, nor are its licences
+rm -rf "$out/squashfs-root" "$stage/usr/share/licenses/facematch/appimage-runtime"
 cat > "$stage/usr/bin/facematch" <<'EOF'
 #!/bin/sh
 # an AppImage that started this one would be looked in for the models
@@ -239,9 +240,9 @@ EOF
 
 # $1 a system, $2 its image, $3 the command that installs its package
 # /tmp/package/FILE there: installed in a new container of this processor's
-# image, then run; the container is removed whether
-# it passes or not. The image is named with its processor because a pinned
-# digest names every processor's image, and the store may hold another's.
+# image, then run; the container is removed whether it passes or not. The image
+# is named with its processor because a pinned digest names every processor's
+# image, and the store may hold another's.
 check_package() {
   local container="facematch-check-$1" file status=0
   file=$(package_file "$1")
