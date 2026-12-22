@@ -31,6 +31,8 @@ for, and the candidates, which may or may not. facematch compares them and
 lists the candidates with the most probable first. Each has its probability
 and the words the Office of the Director of National Intelligence (ODNI) uses
 for it, such as &quot;Almost certain&quot; or &quot;Unlikely&quot;.</p>
+<p>It compares JPEG, PNG, WebP and BMP photos. Any other kind, HEIC for one, is
+listed as not compared.</p>
 <p>It is a package, not part of the editor, and it does no face recognition
 itself. The comparison is done by the facematch engine, kept beside the
 package at github.com/Tuatara-Editor/tuatara-facematch. The engine finds
@@ -47,11 +49,12 @@ and nothing is installed in the system. After <kbd>n</kbd> you are not asked aga
 Tuatara is started anew; <kbd>M-x package-fetch-program</kbd> asks at any time. It needs
 <code>curl</code>.</p>
 <p>An engine you installed yourself, as the README says, is used first, and Tuatara
-never replaces it. To see which is found, run <kbd>M-x check-health</kbd>. Its section for
-the package names the engine with its path and version, or says how to get it.
-When a newer one is out, you are told after <kbd>M-x package-update</kbd>: one Tuatara
-fetched is fetched anew by <kbd>M-x package-fetch-program</kbd>, one of yours is updated
-as you installed it.</p>
+never replaces it. To see which is found, run <kbd>M-x check-health</kbd>. Its section
+for the package names the engine with its path and version, or says how to get
+it. The package names the version it fetches. A newer engine can be out before
+the package names it; <kbd>M-x check-health</kbd> then says so and that the package does
+not offer it yet. Once an update of the package names it, Tuatara asks whether
+to fetch it. An engine of yours is updated as you installed it.</p>
 <p>Which program is used, and how to have one in Tuatara and another in the
 terminal, is in Tuatara's manual, chapter 19, &quot;Choosing which program is used&quot;.</p>
 <h2 id="what-this-manual-covers"><span class="num">1.2</span> What this manual covers</h2>

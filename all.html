@@ -34,6 +34,8 @@ for, and the candidates, which may or may not. facematch compares them and
 lists the candidates with the most probable first. Each has its probability
 and the words the Office of the Director of National Intelligence (ODNI) uses
 for it, such as &quot;Almost certain&quot; or &quot;Unlikely&quot;.</p>
+<p>It compares JPEG, PNG, WebP and BMP photos. Any other kind, HEIC for one, is
+listed as not compared.</p>
 <p>It is a package, not part of the editor, and it does no face recognition
 itself. The comparison is done by the facematch engine, kept beside the
 package at github.com/Tuatara-Editor/tuatara-facematch. The engine finds
@@ -50,11 +52,12 @@ and nothing is installed in the system. After <kbd>n</kbd> you are not asked aga
 Tuatara is started anew; <kbd>M-x package-fetch-program</kbd> asks at any time. It needs
 <code>curl</code>.</p>
 <p>An engine you installed yourself, as the README says, is used first, and Tuatara
-never replaces it. To see which is found, run <kbd>M-x check-health</kbd>. Its section for
-the package names the engine with its path and version, or says how to get it.
-When a newer one is out, you are told after <kbd>M-x package-update</kbd>: one Tuatara
-fetched is fetched anew by <kbd>M-x package-fetch-program</kbd>, one of yours is updated
-as you installed it.</p>
+never replaces it. To see which is found, run <kbd>M-x check-health</kbd>. Its section
+for the package names the engine with its path and version, or says how to get
+it. The package names the version it fetches. A newer engine can be out before
+the package names it; <kbd>M-x check-health</kbd> then says so and that the package does
+not offer it yet. Once an update of the package names it, Tuatara asks whether
+to fetch it. An engine of yours is updated as you installed it.</p>
 <p>Which program is used, and how to have one in Tuatara and another in the
 terminal, is in Tuatara's manual, chapter 19, &quot;Choosing which program is used&quot;.</p>
 <h2 id="01-what-facematch-is--what-this-manual-covers"><span class="num">1.2</span> What this manual covers</h2>
@@ -124,10 +127,25 @@ be the same person.</p>
 <li>the similarity behind the probability, a number from the engine;</li>
 <li><code>likeliest of N faces</code> when the photo has more than one face. The face of the
   candidate that is likeliest is the one ranked;</li>
+<li>what the engine noted of the photo, in the warning face: that a JPEG is cut
+  short, or how many of its faces could not be measured;</li>
 <li>a photo's name last.</li>
 </ul>
+<p>A master's line gives <code>master</code> and what the engine noted of it the same way:
+that it has several faces and the largest was taken, or that it was not used.</p>
 <p>A photo that could not be compared, for instance because no face was found in
-it, is listed after the others, with <code>not compared</code> and the engine's reason.</p>
+it, is listed after the others, with <code>not compared</code> and the engine's reason. A
+file that is not a JPEG, PNG, WebP or BMP is one, and so is a PNG, WebP or BMP
+that is damaged or cut short. A JPEG that is cut short, or whose picture data
+stops and other data follows, as in a file carved from a disk, is compared as
+far as it goes, the rest of the picture taken as grey. A face that cannot be
+measured is said too; when it is the largest face of a master photo, that photo
+is not used.</p>
+<p>The engine looks at every size of face, down to about a 45th of the photo's
+longest side. Smaller faces are found less and less often, and one it misses is
+missed without a word. A photo with a face takes about twice as long as
+before. Rankings of photos of crowds, or with people far off, made with an
+engine older than 1.3.2 left faces out: compare them again.</p>
 <div class="tablewrap"><table>
 <thead>
 <tr><th>Modal</th><th>Non-modal</th><th>Command</th><th>What it does</th></tr>
@@ -210,6 +228,12 @@ one with a curve fitted on Labeled Faces in the Wild (LFW): 6000 pairs of
 photos known to be of one person or of two. The curve was checked on folds of
 pairs it had never seen. The fitting and its data are in the engine's project
 (<code>calibrate.py</code> and <code>calibration.json</code>).</p>
+<p>The curve depends on how many faces the candidate photo has and how many master
+photos made the template. The likeliest of many strangers is more alike than
+one stranger, so the same similarity is less probable in a crowd: 0.35 would be
+96.7% by the curve for one face, and is 50.4% in a photo of 30 faces. A template
+averaged from 2 to 5 master photos is more alike to the person than one photo,
+so it has curves of its own; one of more than 5 uses the curve for 5.</p>
 <h2 id="03-what-the-probability-means--how-it-held-on-lfw"><span class="num">3.1</span> How it held on LFW</h2>
 <p>These are scored on folds the curve never saw.</p>
 <div class="tablewrap"><table>
@@ -220,17 +244,22 @@ pairs it had never seen. The fitting and its data are in the engine's project
 <tr><td>Pairs right at 50%</td><td class="right">98.8% (+-0.3% between folds)</td></tr>
 <tr><td>Brier score</td><td class="right">0.010</td></tr>
 <tr><td>Pairs said 0-5% likely: one person</td><td class="right">0.9%</td></tr>
-<tr><td>Said 5-20%: one person</td><td class="right">8.7%</td></tr>
+<tr><td>Said 5-20%: one person</td><td class="right">8.4%</td></tr>
 <tr><td>Said 20-45%: one person</td><td class="right">21.6%</td></tr>
-<tr><td>Said 80-95%: one person</td><td class="right">94.7%</td></tr>
-<tr><td>Said 95% and over: one person</td><td class="right">100%</td></tr>
+<tr><td>Said 45-55%: one person</td><td class="right">38.5%</td></tr>
+<tr><td>Said 55-80%: one person</td><td class="right">70.8%</td></tr>
+<tr><td>Said 80-95%: one person</td><td class="right">96.3%</td></tr>
+<tr><td>Said 95% and over: one person</td><td class="right">99.97%</td></tr>
 </tbody></table></div>
 <p>AuraFace's makers report 99.65% on LFW with their own face detector. This
 engine finds faces with YuNet, under an MIT licence, and measures 98.8%.</p>
 <p>Probabilities are shown from 1% to 99%, the ends of the ODNI's scale. No
 calibration on 6000 pairs supports more certainty than that.</p>
-<p>In a photo of several people, a master's face is the largest one. A
-candidate's face is whichever of its faces is likeliest.</p>
+<p>In a photo of several people, a master's face is the largest one; when that
+face cannot be measured, the photo is not used. A candidate's face is whichever
+of its faces is likeliest. Faces down to about a 45th of a photo's longest side
+are found, smaller ones less and less often, so a person far off in a crowd can
+be missed, and the probability then counts one face fewer.</p>
 <h2 id="03-what-the-probability-means--where-it-should-not-be-trusted"><span class="num">3.2</span> Where it should not be trusted</h2>
 <ul>
 <li><strong>Even prior odds.</strong> LFW's pairs are half the same person, so the probability
@@ -240,9 +269,10 @@ candidate's face is whichever of its faces is likeliest.</p>
 <li><strong>News photos.</strong> LFW is mostly frontal, well-lit news photography. Profile
   views, poor light, low resolution and age gaps lower accuracy, and the
   calibration says nothing about how much.</li>
-<li><strong>Several masters.</strong> The curve was fitted on one photo against one. A template
-  of several masters raises genuine scores by design, so the probabilities for a
-  template are somewhat generous.</li>
+<li><strong>Crowds and templates.</strong> The curves for several faces and for templates were
+  fitted and held out on trials made from LFW's photos, not on photographed
+  crowds. A person far off in a crowd can also be missed (above), and the
+  probability then counts one face fewer.</li>
 <li><strong>Ethnicity.</strong> AuraFace's makers say its training data may not cover all
   ethnicities well.</li>
 </ul>
@@ -269,7 +299,7 @@ reads it. So the engine runs shut in Tuatara's sandbox:</p>
 <p>A photo on another machine is read over SFTP into Tuatara's cache, in a file
 only you can read, and the engine's copy is made from that. The file in the
 cache is kept for as long as <code>*cache-keep*</code> says, so that the preview can show
-it. <kbd>M-x list-cache</kbd> lists such files and can delete them.</p>
+it. <kbd>M-x cache-manager</kbd> lists such files and can delete them.</p>
 <h2 id="04-safety-and-settings--the-settings"><span class="num">4.1</span> The settings</h2>
 <p>Set them in the package's <code>:config</code> in your init file:</p>
 <pre class="ex"><code class="language-lisp">(load-package &quot;facematch&quot;

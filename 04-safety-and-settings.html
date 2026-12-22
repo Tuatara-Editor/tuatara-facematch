@@ -41,7 +41,7 @@ reads it. So the engine runs shut in Tuatara's sandbox:</p>
 <p>A photo on another machine is read over SFTP into Tuatara's cache, in a file
 only you can read, and the engine's copy is made from that. The file in the
 cache is kept for as long as <code>*cache-keep*</code> says, so that the preview can show
-it. <kbd>M-x list-cache</kbd> lists such files and can delete them.</p>
+it. <kbd>M-x cache-manager</kbd> lists such files and can delete them.</p>
 <h2 id="the-settings"><span class="num">4.1</span> The settings</h2>
 <p>Set them in the package's <code>:config</code> in your init file:</p>
 <pre class="ex"><code class="language-lisp">(load-package &quot;facematch&quot;
