@@ -12,6 +12,13 @@ photos known to be of one person or of two. The curve was checked on folds of
 pairs it had never seen. The fitting and its data are in the engine's project
 (=calibrate.py= and =calibration.json=).
 
+The curve depends on how many faces the candidate photo has and how many master
+photos made the template. The likeliest of many strangers is more alike than
+one stranger, so the same similarity is less probable in a crowd: 0.35 would be
+96.7% by the curve for one face, and is 50.4% in a photo of 30 faces. A template
+averaged from 2 to 5 master photos is more alike to the person than one photo,
+so it has curves of its own; one of more than 5 uses the curve for 5.
+
 ** How it held on LFW
 
 These are scored on folds the curve never saw.
@@ -21,10 +28,12 @@ These are scored on folds the curve never saw.
 | Pairs right at 50%                 | 98.8% (+-0.3% between folds) |
 | Brier score                        | 0.010                        |
 | Pairs said 0-5% likely: one person | 0.9%                         |
-| Said 5-20%: one person             | 8.7%                         |
+| Said 5-20%: one person             | 8.4%                         |
 | Said 20-45%: one person            | 21.6%                        |
-| Said 80-95%: one person            | 94.7%                        |
-| Said 95% and over: one person      | 100%                         |
+| Said 45-55%: one person            | 38.5%                        |
+| Said 55-80%: one person            | 70.8%                        |
+| Said 80-95%: one person            | 96.3%                        |
+| Said 95% and over: one person      | 99.97%                       |
 
 AuraFace's makers report 99.65% on LFW with their own face detector. This
 engine finds faces with YuNet, under an MIT licence, and measures 98.8%.
@@ -32,8 +41,11 @@ engine finds faces with YuNet, under an MIT licence, and measures 98.8%.
 Probabilities are shown from 1% to 99%, the ends of the ODNI's scale. No
 calibration on 6000 pairs supports more certainty than that.
 
-In a photo of several people, a master's face is the largest one. A
-candidate's face is whichever of its faces is likeliest.
+In a photo of several people, a master's face is the largest one; when that
+face cannot be measured, the photo is not used. A candidate's face is whichever
+of its faces is likeliest. Faces down to about a 45th of a photo's longest side
+are found, smaller ones less and less often, so a person far off in a crowd can
+be missed, and the probability then counts one face fewer.
 
 ** Where it should not be trusted
 
@@ -44,9 +56,10 @@ candidate's face is whichever of its faces is likeliest.
 - *News photos.* LFW is mostly frontal, well-lit news photography. Profile
   views, poor light, low resolution and age gaps lower accuracy, and the
   calibration says nothing about how much.
-- *Several masters.* The curve was fitted on one photo against one. A template
-  of several masters raises genuine scores by design, so the probabilities for a
-  template are somewhat generous.
+- *Crowds and templates.* The curves for several faces and for templates were
+  fitted and held out on trials made from LFW's photos, not on photographed
+  crowds. A person far off in a crowd can also be missed (above), and the
+  probability then counts one face fewer.
 - *Ethnicity.* AuraFace's makers say its training data may not cover all
   ethnicities well.
 

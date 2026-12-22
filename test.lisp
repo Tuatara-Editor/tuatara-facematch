@@ -206,17 +206,20 @@ and turns as QUEUE-TEST-KEYS takes them, so that they come only after it."
                      (false (search "notes.txt" shown) "~a" shown))
                    (false (tuatara.buffer:find-buffer "*facematch*"))
                    (kill-lists)
-                   (let ((f (remote-session (listed far) "g m C-n C-n m"
-                                            (list :until (lambda ()
-                                                           (delete-file (concatenate 'string given "zed.jpg"))
-                                                           t))
-                                            "C-c f f"
-                                            (list :until (lambda ()
-                                                           (search "is not there"
-                                                                   (or (tuatara.command:editor-message
-                                                                        tuatara.command:*editor*)
-                                                                       "")))))))
-                     (true (tuatara.frontend.fake:fake-frame-showing f "zed.jpg is not there"))
+                   (let* ((said "")
+                          (f (remote-session (listed far) "g m C-n C-n m"
+                                             (list :until (lambda ()
+                                                            (delete-file (concatenate 'string given "zed.jpg"))
+                                                            t))
+                                             "C-c f f"
+                                             (list :until (lambda ()
+                                                            (setf said (or (tuatara.command:editor-message
+                                                                            tuatara.command:*editor*)
+                                                                           ""))
+                                                            (search "is not there" said))))))
+                     ;; the echo row cuts a long message, so the whole is read from the editor
+                     (true (tuatara.frontend.fake:fake-frame-showing f "zed.jpg"))
+                     (true (search "zed.jpg is not there" said))
                      (false (tuatara.buffer:find-buffer "*facematch*"))))
               (setf tuatara-user:*facematch-program* program)
               (kill-lists)))))))
@@ -267,8 +270,31 @@ and turns as QUEUE-TEST-KEYS takes them, so that they come only after it."
       (multiple-value-bind (ranking groups) (facematch::facematch-ranking report names)
       (is equal '(("/case/alice-rotorua.jpg") ("/case/zed.jpg" "/case/crowd.png")) groups)
       (is string= "not compared: still none" (car (gethash "/case/crowd.png" ranking)))
-      (is string= "not compared: two faces" (car (gethash "/case/alice-rotorua.jpg" ranking)))
+      (is string= "master" (car (first (gethash "/case/alice-rotorua.jpg" ranking))))
+      (is string= "  two faces" (car (second (gethash "/case/alice-rotorua.jpg" ranking))))
       (true (search "60.0%  Likely" (car (first (gethash "/case/zed.jpg" ranking))))))))
+
+(define-test (facematch ranking-notes-keep-the-comparison)
+  ;; a note on a photo that was compared, or on a master, is shown after its cell, never in its place
+  (let ((names (make-hash-table :test 'equal))
+        (report (tuatara.text:json-read "{\"masters\":[\"/tmp/files/master-1.jpg\"],
+\"results\":[{\"photo\":\"/tmp/files/candidate-1.jpg\",\"probability\":91.5,\"label\":\"Very likely\",
+\"similarity\":0.61,\"faces\":1}],
+\"errors\":[\"/tmp/files/master-1.jpg: 2 faces in this master photo; the largest taken\",
+\"/tmp/files/candidate-1.jpg: the picture data ends early\"]}")))
+    (setf (gethash "/tmp/files/master-1.jpg" names) "/case/alice.jpg"
+          (gethash "/tmp/files/candidate-1.jpg" names) "/case/cut.jpg")
+    (multiple-value-bind (ranking groups) (facematch::facematch-ranking report names)
+      (is equal '(("/case/alice.jpg") ("/case/cut.jpg")) groups)
+      (let ((cut (gethash "/case/cut.jpg" ranking))
+            (master (gethash "/case/alice.jpg" ranking)))
+        (true (consp (first cut)) "~s" cut)
+        (true (search "91.5%  Very likely" (car (first cut))) "~s" cut)
+        (true (find-if (lambda (part) (search "the picture data ends early" (car part))) cut) "~s" cut)
+        (false (find-if (lambda (part) (search "not compared" (car part))) cut) "~s" cut)
+        (true (consp (first master)) "~s" master)
+        (is string= "master" (car (first master)))
+        (true (find-if (lambda (part) (search "the largest taken" (car part))) master) "~s" master)))))
 
 (define-test (facematch ranking-kept-by-its-list)
   ;; two lists ranked by two comparisons each show their own, and a list ranked by none shows nothing
@@ -323,3 +349,14 @@ and turns as QUEUE-TEST-KEYS takes them, so that they come only after it."
 (define-test (facematch readers-documented)
   (true (search "master photos" (documentation 'facematch::facematch-job-masters 'function)))
   (true (search "no report" (documentation 'facematch::facematch-job-failure 'function))))
+
+(define-test (facematch facematch-fetched-from-the-release-named)
+  ;; what is fetched is of the version :newest names, for both processors
+  (let* ((source (alexandria:read-file-into-string (merge-pathnames "facematch.lisp" *facematch-test-root*)))
+         (newest (cl-ppcre:register-groups-bind (version) (":newest \"([0-9.]+)\"" source) version))
+         (addresses (cl-ppcre:all-matches-as-strings "https://\\S+/releases/download/[^\"]+" source)))
+    (is = 2 (length addresses))
+    (dolist (address addresses)
+      (true (search (format nil "/releases/download/~a/" newest) address) "~a" address))
+    (loop for processor in '("x86_64" "aarch64") for address in addresses
+          do (true (search processor address) "~a" address))))

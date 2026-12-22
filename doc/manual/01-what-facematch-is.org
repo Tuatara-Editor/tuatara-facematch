@@ -13,6 +13,9 @@ lists the candidates with the most probable first. Each has its probability
 and the words the Office of the Director of National Intelligence (ODNI) uses
 for it, such as "Almost certain" or "Unlikely".
 
+It compares JPEG, PNG, WebP and BMP photos. Any other kind, HEIC for one, is
+listed as not compared.
+
 It is a package, not part of the editor, and it does no face recognition
 itself. The comparison is done by the facematch engine, kept beside the
 package at github.com/Tuatara-Editor/tuatara-facematch. The engine finds
@@ -23,11 +26,24 @@ Tuatara's sandbox (chapter 4).
 
 ** Checking the engine
 
-The package never downloads the engine; the README says how to fetch it, what
-it needs and how to load the package. To see whether the engine is found, run
-~M-x check-health~. Its section for the package names the engine with its
-path and version, or says how to get it. The engine is not updated with the
-package: when a newer one is out, you are told after ~M-x package-update~.
+With no engine on the PATH, the first comparison asks whether to fetch it, with
+its size, its address and where it is kept. ~y~ fetches it in the background;
+compare again once the echo row says it is there. It is kept only when its size
+and its SHA-256 sum are those the package gives, in the package's own directory,
+and nothing is installed in the system. After ~n~ you are not asked again until
+Tuatara is started anew; ~M-x package-fetch-program~ asks at any time. It needs
+=curl=.
+
+An engine you installed yourself, as the README says, is used first, and Tuatara
+never replaces it. To see which is found, run ~M-x check-health~. Its section
+for the package names the engine with its path and version, or says how to get
+it. The package names the version it fetches. A newer engine can be out before
+the package names it; ~M-x check-health~ then says so and that the package does
+not offer it yet. Once an update of the package names it, Tuatara asks whether
+to fetch it. An engine of yours is updated as you installed it.
+
+Which program is used, and how to have one in Tuatara and another in the
+terminal, is in Tuatara's manual, chapter 19, "Choosing which program is used".
 
 ** What this manual covers
 

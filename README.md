@@ -23,36 +23,48 @@ setting.
 
 ## What it needs
 
-- Tuatara 0.90.71 or later.
+- Tuatara 0.90.72 or later.
 - The facematch engine, 1.2.0 or later, from this repository's
-  [releases](https://github.com/Tuatara-Editor/tuatara-facematch/releases): a package
-  for Fedora (40 or later), Ubuntu (22.04 or later), Debian (12 or later) or
-  Arch, or an AppImage for other systems. Its source and
-  its own README are in [engine/](engine/README.md).
+  [releases](https://github.com/Tuatara-Editor/tuatara-facematch/releases): a
+  package for Fedora (40 or later), Ubuntu (22.04 or later), Debian (12 or
+  later) or Arch, or an AppImage for other systems. Its source and its own
+  README are in [engine/](engine/README.md).
 - bubblewrap, which Tuatara shuts the engine in.
+- curl, to fetch the engine when Tuatara is asked to.
 
-The package never downloads the engine: what runs is the file you checked. The
-engine's README says how to build it yourself instead.
+Nothing is downloaded unasked, and an engine you installed is used first and
+never replaced. The engine's README says how to build it yourself instead.
 
 ## Installing it, step by step
 
-1. **Get the engine**, checked against the release's list of sums. On Fedora:
+1. **Get the engine.** The short way is to leave it to Tuatara: with no engine
+   on the PATH, `C-c f f` asks whether to fetch it, as `M-x package-fetch-program`
+   does at any time. It is the AppImage (378 MB; 347 MB on aarch64), checked
+   against the sum this package gives and kept in the package's own directory.
+   Go on with step 2 then.
+
+   Or install it yourself, checked against the release's list of sums. On
+   Fedora:
 
    ```sh
-   release=https://github.com/Tuatara-Editor/tuatara-facematch/releases/download/1.3.1
-   curl -LO $release/facematch-1.3.1-1.x86_64.rpm
+   release=https://github.com/Tuatara-Editor/tuatara-facematch/releases/download/1.3.2
+   curl -LO $release/facematch-1.3.2-1.x86_64.rpm
    curl -LO $release/SHA256SUMS
    sha256sum -c --ignore-missing SHA256SUMS
-   sudo dnf install ./facematch-1.3.1-1.x86_64.rpm
+   sudo dnf install ./facematch-1.3.2-1.x86_64.rpm
    ```
 
    | System | File | Command |
    |---|---|---|
-   | Fedora | `facematch-1.3.1-1.x86_64.rpm` | `sudo dnf install ./FILE` |
-   | Fedora, aarch64 | `facematch-1.3.1-1.aarch64.rpm` | `sudo dnf install ./FILE` |
-   | Ubuntu, Debian | `facematch_1.3.1-1_amd64.deb` | `sudo apt install ./FILE` |
-   | Ubuntu, Debian, aarch64 | `facematch_1.3.1-1_arm64.deb` | `sudo apt install ./FILE` |
-   | Arch, Omarchy | `facematch-1.3.1-1-x86_64.pkg.tar.zst` | `sudo pacman -U FILE` |
+   | Fedora | `facematch-1.3.2-1.x86_64.rpm` | `sudo dnf install ./FILE` |
+   | Fedora, aarch64 | `facematch-1.3.2-1.aarch64.rpm` | `sudo dnf install ./FILE` |
+   | Ubuntu, Debian | `facematch_1.3.2-1_amd64.deb` | `sudo apt install ./FILE` |
+   | Ubuntu, Debian, aarch64 | `facematch_1.3.2-1_arm64.deb` | `sudo apt install ./FILE` |
+   | Arch, Omarchy | `facematch-1.3.2-1-x86_64.pkg.tar.zst` | `sudo pacman -U FILE` |
+
+   The list of sums finds a damaged download, not a file swapped on the server.
+   When Tuatara fetches the engine, the check that counts is the size and sum
+   this package gives.
 
    Elsewhere, take `facematch-x86_64.AppImage` or `facematch-aarch64.AppImage`,
    check it the same way, make it executable with `chmod +x` and keep it where

@@ -1,13 +1,15 @@
 ;;;; facematch.lisp --- How probable it is that candidate photos show the person of master photos: facematch.
 ;;;; Copyright (C) 2026 Michael A Jones.  GPL-3.0-or-later; see LICENSE.
-;;;; Needs: Tuatara 0.90.71
+;;;; Needs: Tuatara 0.90.72
 ;;;;
 ;;;; A package, not part of the editor: loaded by (load-package "facematch")
 ;;;; in the init file. It drives the facematch engine, kept beside it in
 ;;;; engine/ and released as packages and AppImages: AuraFace-v1
 ;;;; and YuNet run by ONNX Runtime and OpenCV, its similarities made
-;;;; probabilities by a curve fitted on LFW. The engine is never downloaded
-;;;; from here: it is the file *facematch-program* names.
+;;;; probabilities by a curve fitted on LFW. The engine run is the file
+;;;; *facematch-program* names; with none there, Tuatara fetches the AppImage
+;;;; of the version :newest names only on a yes, and keeps it only when its
+;;;; size and SHA-256 are the ones written below.
 ;;;;
 ;;;; Photos are chosen in rimu, its preview showing each: C-c * (rimu-mark-master)
 ;;;; marks a master photo of the person looked for (in any list, since masters
@@ -51,8 +53,14 @@
 
 (declare-package-needs
  '("facematch" "ranks photos by how probable it is that they show a person" :required t
-   :setting *facematch-program* :oldest "1.2.0" :newest "1.3.1"
-   :install "get it from github.com/Tuatara-Editor/tuatara-facematch"))
+   :setting *facematch-program* :oldest "1.2.0" :newest "1.3.2"
+   :install "get it from github.com/Tuatara-Editor/tuatara-facematch"
+   :releases "https://github.com/Tuatara-Editor/tuatara-facematch"
+   ;; the files of the release named by :newest, with the sums of its SHA256SUMS
+   :fetch (("x86_64" "https://github.com/Tuatara-Editor/tuatara-facematch/releases/download/1.3.2/facematch-x86_64.AppImage"
+            378505720 "e8a2f2e2836d683b4167eb73fcdcdf51b0868f0edce81478b9308b1488ce67ec")
+           ("aarch64" "https://github.com/Tuatara-Editor/tuatara-facematch/releases/download/1.3.2/facematch-aarch64.AppImage"
+            347077128 "3c4063c3de0b9b0deecaa02f7dcaea25697b822f6c629e8e196f62279bd2ae3c"))))
 
 (define-package-setting *facematch-detection-confidence* nil
   "How sure the face detector must be for a face to count.
@@ -136,8 +144,9 @@ their copies as the sandbox shows them, with CONFIDENCE for the run."
   "The ranking column's texts beside ENTRIES of DIRECTORY in the rimu list
 BUFFER, from the ranking that list shows: each photo's probability, the words
 of the Office of the Director of National Intelligence (ODNI) and the
-similarity, master for a master photo, why one was not compared; nothing for a
-file that was not in the comparison."
+similarity, master for a master photo, why one was not compared, the engine's
+notes on a photo after its own; nothing for a file that was not in the
+comparison."
   (let ((ranking (and buffer (buffer-local buffer 'facematch-ranking))))
     (map 'simple-vector (lambda (entry) (and ranking (gethash (rimu-path directory entry) ranking))) entries)))
 
@@ -178,7 +187,9 @@ BUFFER's own, kept by the list until another comparison is shown in it."
 their photos' (NAMES, as RUN-ON-COPIES gives them), as two values: a table of
 each photo's full name to what the ranking column shows beside it, and a list
 of the masters and of the candidates in ranked order, those not compared
-after, as paths."
+after, as paths. What the engine noted of a master or of a photo it compared
+\(a JPEG cut short, faces that could not be measured) is shown after its
+cell; of a photo it did not compare, why in its place."
   (let ((ranking (make-hash-table :test 'equal)) (masters '()) (ranked '()) (left-out '()))
     (flet ((path (copy) (gethash copy names copy)))
       (loop for m across (json-items report "masters")
@@ -198,14 +209,23 @@ after, as paths."
                              (cons (format nil "~@[ similarity ~,4f~]~@[  likeliest of ~d faces~]"
                                            (and (realp similarity) similarity) (and faces (> faces 1) faces))
                                    nil)))))
-      ;; each photo the engine could not compare, as "COPY: why"
-      (loop for e across (json-items report "errors")
-            do (let* ((colon (search ": " e))
-                      (photo (and colon (gethash (subseq e 0 colon) names))))
-                 (when photo
-                   (unless (gethash photo ranking) (push photo left-out))
-                   (setf (gethash photo ranking)
-                         (cons (format nil "not compared: ~a" (one-line (subseq e (+ colon 2)))) :warning)))))
+      ;; the engine's notes, as "COPY: note": after the cell of a master or of a photo compared,
+      ;; and the last one, why, for a photo not compared
+      (let ((notes (make-hash-table :test 'equal)))
+        (loop for e across (json-items report "errors")
+              do (let* ((colon (search ": " e))
+                        (photo (and colon (gethash (subseq e 0 colon) names))))
+                   (when photo
+                     (unless (or (gethash photo ranking) (gethash photo notes)) (push photo left-out))
+                     (push (one-line (subseq e (+ colon 2))) (gethash photo notes)))))
+        (maphash (lambda (photo said)
+                   (let ((cell (gethash photo ranking)))
+                     (setf (gethash photo ranking)
+                           (if cell
+                               (append (if (consp (car cell)) cell (list cell))
+                                       (list (cons (format nil "  ~{~a~^; ~}" (reverse said)) :warning)))
+                               (cons (format nil "not compared: ~a" (first said)) :warning)))))
+                 notes))
       (values ranking (list (nreverse masters) (nconc (nreverse ranked) (nreverse left-out)))))))
 
 (defmethod job-take-in ((job facematch-job))

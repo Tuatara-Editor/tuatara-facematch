@@ -66,10 +66,27 @@ Each candidate's line gives:
 - the similarity behind the probability, a number from the engine;
 - =likeliest of N faces= when the photo has more than one face. The face of the
   candidate that is likeliest is the one ranked;
+- what the engine noted of the photo, in the warning face: that a JPEG is cut
+  short, or how many of its faces could not be measured;
 - a photo's name last.
 
+A master's line gives =master= and what the engine noted of it the same way:
+that it has several faces and the largest was taken, or that it was not used.
+
 A photo that could not be compared, for instance because no face was found in
-it, is listed after the others, with =not compared= and the engine's reason.
+it, is listed after the others, with =not compared= and the engine's reason. A
+file that is not a JPEG, PNG, WebP or BMP is one, and so is a PNG, WebP or BMP
+that is damaged or cut short. A JPEG that is cut short, or whose picture data
+stops and other data follows, as in a file carved from a disk, is compared as
+far as it goes, the rest of the picture taken as grey. A face that cannot be
+measured is said too; when it is the largest face of a master photo, that photo
+is not used.
+
+The engine looks at every size of face, down to about a 45th of the photo's
+longest side. Smaller faces are found less and less often, and one it misses is
+missed without a word. A photo with a face takes about twice as long as
+before. Rankings of photos of crowds, or with people far off, made with an
+engine older than 1.3.2 left faces out: compare them again.
 
 #+table: commands facematch-compare
 
