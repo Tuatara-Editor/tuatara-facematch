@@ -23,7 +23,7 @@ setting.
 
 ## What it needs
 
-- Tuatara 0.90.72 or later.
+- Tuatara 0.90.74 or later.
 - The facematch engine, 1.2.0 or later, from this repository's
   [releases](https://github.com/Tuatara-Editor/tuatara-facematch/releases): a
   package for Fedora (40 or later), Ubuntu (22.04 or later), Debian (12 or
@@ -88,7 +88,7 @@ never replaced. The engine's README says how to build it yourself instead.
 
 4. **Save** with `C-x C-s`, **quit** with `C-x C-c`, and **start Tuatara
    again**. Answer `y` when it asks whether to load facematch; it asks once.
-5. **Check it**: `M-x check-health` says whether the engine is found.
+5. **Check it**: `M-x self-check` says whether the engine is found.
 
 ## On a machine without internet
 

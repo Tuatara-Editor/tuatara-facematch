@@ -35,10 +35,10 @@ Tuatara is started anew; ~M-x package-fetch-program~ asks at any time. It needs
 =curl=.
 
 An engine you installed yourself, as the README says, is used first, and Tuatara
-never replaces it. To see which is found, run ~M-x check-health~. Its section
+never replaces it. To see which is found, run ~M-x self-check~. Its section
 for the package names the engine with its path and version, or says how to get
 it. The package names the version it fetches. A newer engine can be out before
-the package names it; ~M-x check-health~ then says so and that the package does
+the package names it; ~M-x self-check~ then says so and that the package does
 not offer it yet. Once an update of the package names it, Tuatara asks whether
 to fetch it. An engine of yours is updated as you installed it.
 
