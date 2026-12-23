@@ -13,7 +13,7 @@
 <div class="site">
 <nav class="toc" id="contents" aria-label="Contents">
 <strong>facematch Manual</strong>
-<small>for Tuatara 0.90.72 and later</small>
+<small>for Tuatara 0.90.74 and later</small>
 <p class="tools"><a href="all.html">All on one page</a>
 <button type="button" class="theme" hidden>Dark</button></p>
 <input type="search" placeholder="Search the manual" aria-label="Search the manual">
@@ -49,10 +49,10 @@ and nothing is installed in the system. After <kbd>n</kbd> you are not asked aga
 Tuatara is started anew; <kbd>M-x package-fetch-program</kbd> asks at any time. It needs
 <code>curl</code>.</p>
 <p>An engine you installed yourself, as the README says, is used first, and Tuatara
-never replaces it. To see which is found, run <kbd>M-x check-health</kbd>. Its section
+never replaces it. To see which is found, run <kbd>M-x self-check</kbd>. Its section
 for the package names the engine with its path and version, or says how to get
 it. The package names the version it fetches. A newer engine can be out before
-the package names it; <kbd>M-x check-health</kbd> then says so and that the package does
+the package names it; <kbd>M-x self-check</kbd> then says so and that the package does
 not offer it yet. Once an update of the package names it, Tuatara asks whether
 to fetch it. An engine of yours is updated as you installed it.</p>
 <p>Which program is used, and how to have one in Tuatara and another in the
