@@ -43,7 +43,7 @@ not offer it yet. Once an update of the package names it, Tuatara asks whether
 to fetch it. An engine of yours is updated as you installed it.
 
 Which program is used, and how to have one in Tuatara and another in the
-terminal, is in Tuatara's manual, chapter 19, "Choosing which program is used".
+terminal, is in Tuatara's manual, under Packages, "Choosing which program is used".
 
 ** What this manual covers
 
